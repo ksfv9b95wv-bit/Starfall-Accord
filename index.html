@@ -1910,7 +1910,7 @@ async function init3D(){
   const R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.setSize(innerWidth,innerHeight);R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.92;$('bg').appendChild(R.domElement);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(45,innerWidth/innerHeight,.1,600),comp=new EffectComposer(R);comp.addPass(new RenderPass(scene,cam));
   const bloom=new UnrealBloomPass(new T.Vector2(innerWidth/2,innerHeight/2),.5,.4,.62);comp.addPass(bloom);comp.addPass(new OutputPass());
-  Object.assign(G,{R,scene,cam,comp,bloom,glow:glowTex(),clock:new T.Clock(),ok:true});
+  Object.assign(G,{R,scene,cam,comp,bloom,glow:glowTex(),clock:new T.Clock(),ok:true});loadModels();
   scene.add(new T.AmbientLight(0x8894c8,.7));const dl=new T.DirectionalLight(0xffffff,2.2);dl.position.set(-5,9,6);scene.add(dl);
   buildSky();buildTable();bindPointer(R.domElement);
   addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);comp.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
@@ -1964,7 +1964,19 @@ function shipMats(color,st){G.mats=G.mats||{};const k=color+':'+st;if(G.mats[k])
   stripe:new T.MeshStandardMaterial({color:0x111111,roughness:.6}),
   eng:spr(c),eye:spr(0x6dff8f,1),fireS:spr(0xff4a14,.8),halo:spr(0xcfe6ff,.55)}}
 const SP={scout2:{L:.9,w:.18,n:1},dread2:{L:1.7,w:.5,n:4},hdest:{L:1.1,w:.33,n:2},hdest2:{L:1.15,w:.34,n:2},escort:{L:1.05,w:.38,n:2},dnought:{L:1.65,w:.5,n:4},dnought2:{L:1.75,w:.52,n:4},bcruiser:{L:1.3,w:.4,n:3},bcruiser2:{L:1.35,w:.41,n:3},acruiser:{L:1.4,w:.38,n:3},acruiser2:{L:1.48,w:.4,n:3},lraider:{L:.9,w:.26,n:2},lraider2:{L:.95,w:.27,n:2},craider:{L:1.05,w:.3,n:2},craider2:{L:1.1,w:.31,n:2},marauder:{L:1.5,w:.46,n:3},marauder2:{L:1.58,w:.48,n:4},bship:{L:1.6,w:.5,n:4},bship2:{L:1.7,w:.52,n:4},cruiser2:{L:1.3,w:.38,n:3},strike:{L:1.35,w:.34,n:3},strike2:{L:1.42,w:.37,n:3},command2:{L:1.55,w:.46,n:4},warden:{L:1.3,w:.44,n:2},destroyer:{L:1.05,w:.3,n:2},hcruiser:{L:1.4,w:.42,n:3},cship:{L:1,w:.34,n:2},terra:{L:.9,w:.3,n:2},shade:{L:2.3,w:.62,n:4},veil:{L:1.15,w:.34,n:2},scout:{L:.8,w:.16,n:1},freighter:{L:.85,w:.3,n:2},colony:{L:.85,w:.26,n:1},troop:{L:.8,w:.3,n:2},frigate:{L:.95,w:.28,n:2},raider:{L:1,w:.3,n:2},cruiser:{L:1.25,w:.36,n:3},dread:{L:1.6,w:.48,n:4}};
-function makeShip(type,color,st=3){const M=shipMats(color,st),g=new T.Group(),Hf=Math.PI/2,P=SP[type]||SP.frigate,L=P.L,w=P.w,big0=['cruiser','cruiser2','strike','strike2','hcruiser','command2','dread','dread2','bcruiser','bcruiser2','acruiser','acruiser2','marauder','marauder2','dnought','dnought2','bship','bship2'].includes(type),hull=SHIPS[type]&&SHIPS[type].cloak?M.veil:M.hull,big=big0||type==='shade',huge=['dread','dread2','shade','command2','dnought','dnought2','bship','bship2','marauder2'].includes(type),
+// ---- custom 3D models (GLB). Key = empire index + ':' + ship type. Missing or failed files fall back to the built-in shapes.
+const MODELS={'0:scout':'models/poonellers-scout-1.json'};
+async function loadModels(){G.models=G.models||{};let L;try{({GLTFLoader:L}=await import('three/addons/loaders/GLTFLoader.js'))}catch(e){return}
+ const ld=new L();await Promise.all(Object.entries(MODELS).map(([k,url])=>new Promise(res=>ld.load(url,gl=>{try{
+  const root=gl.scene;root.updateMatrixWorld(true);const box=new T.Box3().setFromObject(root),sz=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3()),type=k.split(':')[1],P=SP[type]||SP.frigate,emit=[];
+  root.traverse(o=>{if(!o.isMesh)return;if(o.geometry&&!o.geometry.attributes.normal)o.geometry.computeVertexNormals();o.userData.part=((o.name||'')+' '+(o.parent&&o.parent.name||'')).toLowerCase();if(/engine|emitter/.test(o.userData.part))emit.push(new T.Box3().setFromObject(o).getCenter(new T.Vector3()).sub(c))});
+  const holder=new T.Group(),sc=(P.L*1.05)/Math.max(sz.z,1e-3);root.position.sub(c);holder.add(root);holder.scale.setScalar(sc);holder.userData={emit,sc};G.models[k]=holder}catch(e){}res()},undefined,()=>res()))));
+ if(G.fleets)G.fleets.forEach(o=>{o.comp=''});if(G.ok&&S)try{sync3D&&sync3D()}catch(e){}}
+function modelShip(k,type,color,st){const src=G.models&&G.models[k];if(!src)return null;const M=shipMats(color,st),g=src.clone(true),cl=SHIPS[type]&&SHIPS[type].cloak;
+ g.traverse(o=>{if(!o.isMesh)return;const n=o.userData.part||'';o.material=/engine|emitter/.test(n)?M.acc:/weapon|radiator|panel|node/.test(n)?M.dark:cl?M.veil:M.hull});
+ const ud=src.userData||{};(ud.emit||[]).forEach(v=>{const sp=new T.Sprite(M.eng);sp.position.copy(v);sp.scale.setScalar(.14/(ud.sc||1));g.add(sp)});
+ const wrap=new T.Group();wrap.add(g);return wrap}
+function makeShip(type,color,st=3){{const m=modelShip(st+':'+type,type,color,st);if(m)return m}const M=shipMats(color,st),g=new T.Group(),Hf=Math.PI/2,P=SP[type]||SP.frigate,L=P.L,w=P.w,big0=['cruiser','cruiser2','strike','strike2','hcruiser','command2','dread','dread2','bcruiser','bcruiser2','acruiser','acruiser2','marauder','marauder2','dnought','dnought2','bship','bship2'].includes(type),hull=SHIPS[type]&&SHIPS[type].cloak?M.veil:M.hull,big=big0||type==='shade',huge=['dread','dread2','shade','command2','dnought','dnought2','bship','bship2','marauder2'].includes(type),
  add=(geo,mat,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.scale.set(sx,sy,sz);g.add(m);return m},
  eng=(x,y,z,s,mat=M.eng)=>{const sp=new T.Sprite(mat);sp.position.set(x,y,z);sp.scale.setScalar(s);g.add(sp)},B=(a,b,c)=>new T.BoxGeometry(a,b,c),C=(r1,r2,hh,n=8)=>new T.CylinderGeometry(r1,r2,hh,n),Sp=(n=14)=>new T.SphereGeometry(1,n,Math.max(6,n*.7|0)),
  engs=(z,spread,y=0)=>{for(let i=0;i<P.n;i++)eng(P.n>1?(i/(P.n-1)-.5)*spread:0,y,z,.18+w*.4)},
