@@ -2281,7 +2281,7 @@ function sync3D(){if(!S)return;if(!G.ok){draw2D();return}
   if(ex&&!o.tex){o.tex=true;G.texQ.push(s)}
   const own=s.owner>=0?S.empires[s.owner]:null;o.ring.visible=!!own;o.ring2.visible=!!own&&s.home===s.owner;if(own){o.ring.material.color.set(own.color);o.ring2.material.color.set(own.color)}
   o.known=knowS(S.player,s)||UI.demo;syncSats(o,s);o.mn.visible=!!s.minor&&s.owner<0&&o.known;if(o.pt)o.pt.visible=s.owner<0&&s.minor&&s.minor.kind==='spacefaring'});
- syncHaz();syncAnom();drawOverlay();syncBases();
+ syncHaz();syncAnom();syncLandmarks();drawOverlay();syncBases();
  const now=G.clock?G.clock.elapsedTime:0,seenF=new Set(),cellIdx={};
  S.fleets.forEach(f=>{const k=key(f.x,f.y);if(!(vis[k]||f.owner===S.player)||(!UI.demo&&!seeFleet(S.player,f)))return;seenF.add(f.id);
   const n=cellIdx[k]=(cellIdx[k]||0)+1,off=[[-.34,-.34],[.34,-.34],[-.34,.34],[.34,.34],[0,-.42],[0,.42]][(n-1)%6],to={x:wx(f.x,f.y)+off[0],z:wz(f.y)+off[1]};
@@ -2312,7 +2312,7 @@ function loop(){requestAnimationFrame(loop);if(document.hidden)return;const dt=M
  G.fleets.forEach(o=>{const a=Math.min(1,(t-o.t0)/1.3),e=a<.5?4*a*a*a:1-Math.pow(-2*a+2,3)/2;o.g.position.x=o.from.x+(o.to.x-o.from.x)*e;o.g.position.z=o.from.z+(o.to.z-o.from.z)*e;
   o.g.position.y=.32+Math.sin(t*2+o.g.id)*.04;const b=Math.min(1,(t-o.born)/.6);o.g.scale.setScalar((o.scale||.3)*(b<1?1-Math.pow(1-b,3):1))});
  if(G.lineM)G.lineM.uniforms.t.value=t;
- if(G.an)G.an.forEach(o=>o.userData.tick(t,dt));if(G.rpl&&G.rpl.visible)G.rpl.material.opacity=.45+.55*(.5+.5*Math.sin(t*3.2));if(G.hz)G.hz.forEach(o=>{const sp=o.userData.spin;if(sp)sp.rotation.y+=dt*(sp===o?.15:o.userData.tick?.9:1.6);if(o.userData.tick)o.userData.tick(G.clock?G.clock.elapsedTime:0)});
+ if(G.an)G.an.forEach(o=>o.userData.tick(t,dt));if(G.lm)G.lm.forEach(o=>o.userData.tick&&o.userData.tick(t,dt));if(G.rpl&&G.rpl.visible)G.rpl.material.opacity=.45+.55*(.5+.5*Math.sin(t*3.2));if(G.hz)G.hz.forEach(o=>{const sp=o.userData.spin;if(sp)sp.rotation.y+=dt*(sp===o?.15:o.userData.tick?.9:1.6);if(o.userData.tick)o.userData.tick(G.clock?G.clock.elapsedTime:0)});
  if(G.ret.g.visible){G.ret.r1.rotation.z=t*1.2;G.ret.r2.rotation.z=-t*.8;const s=1+Math.sin(t*3)*.04;G.ret.g.scale.set(s,1,s);G.ret.beam.material.opacity=.14+Math.sin(t*3)*.06}
  const cur=G.fx;G.fx=[];const keep=cur.filter(f=>{f.life+=dt;const r=Math.min(1,f.life/f.max);if(f.upd)f.upd(r,dt);
   if(f.p){const a=f.p.geometry.attributes.position;f.vel.forEach((v,i)=>{a.array[i*3]+=v[0]*dt;a.array[i*3+1]+=v[1]*dt;a.array[i*3+2]+=v[2]*dt;v[0]*=.96;v[1]=v[1]*.96-dt*.6;v[2]*=.96});a.needsUpdate=true;f.p.material.opacity=1-r}
@@ -2592,15 +2592,39 @@ function beasts(){S.mon=S.mon||[];const O=OPT();
  S.mon.forEach(m=>{if(m.hp<=0)return;({bandit:banditTick,convoy:convoyTick,shard:shardTick,song:songTick,cube:cubeTick,nexus:nexusTick}[m.k])(m)});
  S.mon=S.mon.filter(m=>m.hp>0);questTick()}
 // ---- drawing ----
-function drawMon(c,s){(S.mon||[]).forEach(m=>{if(m.hp<=0||!monSeen(S.player,m))return;const x=CX(m.x,m.y)*s,y=CY(m.y)*s,r=s*.3,col=MONK[m.k].col;c.save();c.translate(x,y);c.strokeStyle=col;c.fillStyle=col;c.lineWidth=2;c.shadowColor=col;c.shadowBlur=10;
- if(m.k==='bandit'){c.beginPath();c.moveTo(0,-r);c.lineTo(r,0);c.lineTo(0,r);c.lineTo(-r,0);c.closePath();c.globalAlpha=.25;c.fill();c.globalAlpha=1;c.stroke();c.beginPath();c.moveTo(-r*.4,-r*.4);c.lineTo(r*.4,r*.4);c.moveTo(r*.4,-r*.4);c.lineTo(-r*.4,r*.4);c.stroke()}
+function drawMon(c,s){(S.mon||[]).forEach(m=>{if(m.hp<=0||!monSeen(S.player,m))return;const md=G.ok&&G.lm&&G.lm.has('n'+m.id);const x=CX(m.x,m.y)*s,y=CY(m.y)*s,r=s*.3,col=MONK[m.k].col;c.save();c.translate(x,y);c.strokeStyle=col;c.fillStyle=col;c.lineWidth=2;c.shadowColor=col;c.shadowBlur=10;
+ if(md){c.globalAlpha=.45;c.lineWidth=1.5;c.beginPath();c.arc(0,0,r*1.35,0,7);c.stroke();c.globalAlpha=1;if(m.k==='song'&&m.bond!=null){c.strokeStyle=S.empires[m.bond].color;c.lineWidth=2;c.beginPath();c.arc(0,0,r*1.5,0,7);c.stroke()}}
+ else if(m.k==='bandit'){c.beginPath();c.moveTo(0,-r);c.lineTo(r,0);c.lineTo(0,r);c.lineTo(-r,0);c.closePath();c.globalAlpha=.25;c.fill();c.globalAlpha=1;c.stroke();c.beginPath();c.moveTo(-r*.4,-r*.4);c.lineTo(r*.4,r*.4);c.moveTo(r*.4,-r*.4);c.lineTo(-r*.4,r*.4);c.stroke()}
  else if(m.k==='convoy'){[-1,0,1].forEach(i=>c.fillRect(i*r*.5-r*.18,-r*.18,r*.36,r*.36))}
  else if(m.k==='shard'){c.beginPath();for(let i=0;i<14;i++){const a=i/14*Math.PI*2,R=i%2?r*.45:r*1.25;c.lineTo(Math.cos(a)*R,Math.sin(a)*R)}c.closePath();c.globalAlpha=.4;c.fill();c.globalAlpha=1;c.stroke()}
  else if(m.k==='song'){c.beginPath();c.ellipse(0,0,r*1.2,r*.55,-.4,0,7);c.globalAlpha=.35;c.fill();c.globalAlpha=1;c.stroke();c.beginPath();c.arc(r*.5,-r*.2,r*.12,0,7);c.fill();if(m.bond!=null){c.strokeStyle=S.empires[m.bond].color;c.beginPath();c.arc(0,0,r*1.45,0,7);c.stroke()}}
  else if(m.k==='cube'){c.globalAlpha=.35;c.fillRect(-r*.8,-r*.8,r*1.6,r*1.6);c.globalAlpha=1;c.strokeRect(-r*.8,-r*.8,r*1.6,r*1.6);c.beginPath();for(let i=-1;i<=1;i+=2){c.moveTo(i*r*.27,-r*.8);c.lineTo(i*r*.27,r*.8);c.moveTo(-r*.8,i*r*.27);c.lineTo(r*.8,i*r*.27)}c.lineWidth=1;c.stroke()}
  else{for(let i=0;i<3;i++){c.beginPath();c.arc(0,0,r*(.5+i*.4),i,i+4.5);c.stroke()}c.beginPath();c.arc(0,0,r*.25,0,7);c.fill()}
  if(m.hp<m.mx){c.shadowBlur=0;c.fillStyle='#000a';c.fillRect(-r,r*1.35,r*2,3);c.fillStyle=col;c.fillRect(-r,r*1.35,r*2*m.hp/m.mx,3)}c.restore()})}
-function drawRing(c,s){S.systems.forEach(t=>{if(!t.ring||!explored(key(t.x,t.y)))return;const x=CX(t.x,t.y)*s,y=CY(t.y)*s;c.save();c.strokeStyle='#ffd77a';c.shadowColor='#ffd77a';c.shadowBlur=12;c.lineWidth=3;c.beginPath();c.ellipse(x,y,s*.46,s*.2,-.35,0,7);c.stroke();c.lineWidth=1;c.globalAlpha=.6;c.beginPath();c.ellipse(x,y,s*.4,s*.16,-.35,0,7);c.stroke();c.restore()})}
+
+// 3D landmarks and creatures: the Halcyon Ring (157) round its star, and space creatures shown with their V3 models
+const MON3D={bandit:{id:105,sc:.3,y:.32,bob:2},convoy:{id:108,sc:.22,y:.3,bob:1.6,n:[[-.2,.1],[0,-.08],[.2,.1]]},shard:{id:118,sc:.62,y:.4,bob:.8,spin:.25,aura:1},
+ song:{id:121,sc:.58,y:.38,bob:.6,aura:1},cube:{id:115,sc:.5,y:.42,bob:.5,spin:.08},nexus:{id:156,sc:.86,y:.42,bob:.7,tilt:-.75,rift:1}};
+function syncLandmarks(){if(!G.ok)return;G.lm=G.lm||new Map();const want=new Set();
+ S.systems.forEach(t=>{if(!t.ring||!explored(key(t.x,t.y)))return;const id='r'+t.id;let o=G.lm.get(id);
+  if(!o){const src=getModel(157);if(!src)return;const g=src.clone(true),w=new T.Group(),tilt=new T.Group();g.scale.multiplyScalar(.94);tilt.add(g);tilt.rotation.x=.32;tilt.rotation.z=-.18;w.add(tilt);
+   w.position.set(wx(t.x,t.y),.05,wz(t.y));w.userData.tick=(tm,dt)=>{g.rotation.y+=dt*.04};G.scene.add(w);G.lm.set(id,o=w)}want.add(id)});
+ (S.mon||[]).forEach(m=>{if(m.hp<=0||!monSeen(S.player,m))return;const def=MON3D[m.k];if(!def)return;const id='n'+m.id,to={x:wx(m.x,m.y),z:wz(m.y)};let o=G.lm.get(id);
+  if(!o){const src=getModel(def.id);if(!src)return;const w=new T.Group(),hold=new T.Group();w.add(hold);
+   (def.n||[[0,0]]).forEach(([ox,oz])=>{const g=src.clone(true);g.scale.multiplyScalar(def.sc);g.position.set(ox,0,oz);hold.add(g)});
+   if(def.tilt)hold.rotation.x=def.tilt;
+   if(def.rift){const sw=new T.Sprite(new T.SpriteMaterial({map:G.glow,color:0x5aff7a,blending:T.AdditiveBlending,transparent:true,opacity:.8,depthWrite:false})),core=new T.Sprite(new T.SpriteMaterial({map:G.glow,color:0xd8ffe0,blending:T.AdditiveBlending,transparent:true,opacity:.9,depthWrite:false}));sw.scale.setScalar(.42);core.scale.setScalar(.16);hold.add(sw,core);w.userData.fx=[sw,core]}
+   if(def.aura){const a=new T.Sprite(new T.SpriteMaterial({map:G.glow,color:new T.Color(MONK[m.k].col),blending:T.AdditiveBlending,transparent:true,opacity:.35,depthWrite:false}));a.scale.setScalar(def.sc*1.6);hold.add(a);w.userData.aura=a}
+   w.position.set(to.x,def.y,to.z);w.userData.to=to;w.userData.from={...to};w.userData.t0=0;w.userData.ph=Math.random()*6;
+   w.userData.tick=(tm,dt)=>{const u=w.userData;if(u.t0===0)u.t0=tm;const e=Math.min(1,(tm-u.t0)/.8),k=e<1?1-Math.pow(1-e,3):1;w.position.x=u.from.x+(u.to.x-u.from.x)*k;w.position.z=u.from.z+(u.to.z-u.from.z)*k;w.position.y=def.y+Math.sin(tm*def.bob+u.ph)*.03;
+    if(def.spin)hold.rotation.y+=dt*def.spin;else if(u.head!=null)hold.rotation.y+=(u.head-hold.rotation.y)*Math.min(1,dt*3);
+    if(u.fx){const p=.5+.5*Math.sin(tm*2.4);u.fx[0].scale.setScalar(.36+.1*p);u.fx[0].material.opacity=.55+.35*p;u.fx[0].material.rotation=-tm*.5;u.fx[1].material.rotation=tm*.8}
+    if(u.aura)u.aura.material.opacity=.22+.15*Math.sin(tm*1.7+u.ph)};
+   G.scene.add(w);G.lm.set(id,o=w)}
+  const u=o.userData;if(Math.abs(u.to.x-to.x)>.01||Math.abs(u.to.z-to.z)>.01){u.from={x:o.position.x,z:o.position.z};u.head=Math.atan2(to.x-u.from.x,to.z-u.from.z);u.to=to;u.t0=0}
+  want.add(id)});
+ G.lm.forEach((o,id)=>{if(!want.has(id)){G.scene.remove(o);G.lm.delete(id)}})}
+function drawRing(c,s){S.systems.forEach(t=>{if(!t.ring||!explored(key(t.x,t.y)))return;if(G.ok&&G.lm&&G.lm.has('r'+t.id))return;const x=CX(t.x,t.y)*s,y=CY(t.y)*s;c.save();c.strokeStyle='#ffd77a';c.shadowColor='#ffd77a';c.shadowBlur=12;c.lineWidth=3;c.beginPath();c.ellipse(x,y,s*.46,s*.2,-.35,0,7);c.stroke();c.lineWidth=1;c.globalAlpha=.6;c.beginPath();c.ellipse(x,y,s*.4,s*.16,-.35,0,7);c.stroke();c.restore()})}
 function monInfo(x,y){const P=S.player;return monAt(x,y).filter(m=>monSeen(P,m)).map(m=>{const K=MONK[m.k],q=m.q&&(S.quests||[]).find(q=>q.id===m.q);
  return `<div class="mon" style="--mc:${K.col}"><b>${m.k==='bandit'?esc(m.gang)+' raiders':K.n}</b> <span class="muted small">${m.hp<m.mx*.35?'badly damaged':m.hp<m.mx*.7?'damaged':'full strength'}${m.k==='song'&&m.bond!=null?` · bonded to the ${esc(S.empires[m.bond].short)}`:''}</span><p class="muted small">${K.d}${q&&q.o===P?` <b>Our quest:</b> ${qText(q)}.`:''}</p></div>`}).join('')}
 function monBtns(f){if(f.owner!==S.player||f.dest)return'';const ms=monAt(f.x,f.y);let o='';
