@@ -327,6 +327,19 @@ html.pc .btn:hover:not(:disabled),html.pc .ib:hover:not(:disabled),html.pc .chip
 html.pc canvas{cursor:grab}html.pc canvas:active{cursor:grabbing}html.pc.moving canvas{cursor:crosshair}
 html.pc .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;margin:8px 0}html.pc .keys kbd,.keys kbd{font:600 12px Oxanium;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
 @media(min-width:1400px){html.pc .wgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}}
+#s3d{position:fixed;inset:0;z-index:60;background:radial-gradient(ellipse at 50% 40%,#1a2350 0%,#070a18 70%);animation:s3in .2s ease-out}
+#s3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#s3d .s3h{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 0;pointer-events:none}
+#s3d .s3h div{display:flex;flex-direction:column;background:#0b1226b0;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:14px;padding:8px 12px}
+#s3d .s3h b{font-size:18px}#s3d .s3h small{color:#9fb0d6}
+#s3d .btn{pointer-events:auto}
+#s3d .s3m{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#cfdcff;background:#0b1226c0;padding:10px 16px;border-radius:12px;pointer-events:none}
+#s3d .s3f{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 14px calc(14px + env(safe-area-inset-bottom));pointer-events:none}
+#s3d .s3f small{color:#9fb0d6}
+@keyframes s3in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#s3d{animation:none}}
+.s3b{position:relative;cursor:pointer;font:inherit;padding:0}
+.s3b i{position:absolute;right:-5px;bottom:-5px;font-style:normal;font-size:10px;font-weight:700;background:var(--c);color:#06101f;border-radius:6px;padding:1px 4px;line-height:1.3}
 </style>
 <script src="firebase-config.js"></script>
 </head><body>
@@ -1966,12 +1979,12 @@ function shipMats(color,st){G.mats=G.mats||{};const k=color+':'+st;if(G.mats[k])
 const SP={scout2:{L:.9,w:.18,n:1},dread2:{L:1.7,w:.5,n:4},hdest:{L:1.1,w:.33,n:2},hdest2:{L:1.15,w:.34,n:2},escort:{L:1.05,w:.38,n:2},dnought:{L:1.65,w:.5,n:4},dnought2:{L:1.75,w:.52,n:4},bcruiser:{L:1.3,w:.4,n:3},bcruiser2:{L:1.35,w:.41,n:3},acruiser:{L:1.4,w:.38,n:3},acruiser2:{L:1.48,w:.4,n:3},lraider:{L:.9,w:.26,n:2},lraider2:{L:.95,w:.27,n:2},craider:{L:1.05,w:.3,n:2},craider2:{L:1.1,w:.31,n:2},marauder:{L:1.5,w:.46,n:3},marauder2:{L:1.58,w:.48,n:4},bship:{L:1.6,w:.5,n:4},bship2:{L:1.7,w:.52,n:4},cruiser2:{L:1.3,w:.38,n:3},strike:{L:1.35,w:.34,n:3},strike2:{L:1.42,w:.37,n:3},command2:{L:1.55,w:.46,n:4},warden:{L:1.3,w:.44,n:2},destroyer:{L:1.05,w:.3,n:2},hcruiser:{L:1.4,w:.42,n:3},cship:{L:1,w:.34,n:2},terra:{L:.9,w:.3,n:2},shade:{L:2.3,w:.62,n:4},veil:{L:1.15,w:.34,n:2},scout:{L:.8,w:.16,n:1},freighter:{L:.85,w:.3,n:2},colony:{L:.85,w:.26,n:1},troop:{L:.8,w:.3,n:2},frigate:{L:.95,w:.28,n:2},raider:{L:1,w:.3,n:2},cruiser:{L:1.25,w:.36,n:3},dread:{L:1.6,w:.48,n:4}};
 // ---- custom 3D models: the V3 fleet register (models/NNN.js, one file per design, fetched only when a ship of that design is on screen).
 // Each race: role -> [Mk I id, Mk II id]. Missing files or failed models fall back to the built-in shapes.
-const MSET={"4":{"strike":[0,1],"colony":[2,3],"battleship":[4,5],"outpost":[6,7],"destroyer":[8,9],"scout":[10,11],"starbase":[12,13],"transport":[14,15],"cruiser":[16,17],"heavy_cruiser":[18,19]},"3":{"strike":[20,21],"colony":[22,23],"command":[24,25],"battleship":[26,27],"outpost":[28,29],"destroyer":[30,31],"heavy_destroyer":[32,33],"escort":[34,null],"scout":[35,36],"starbase":[37,38],"transport":[39,40],"heavy_cruiser":[41,42],"light_cruiser":[43,44]},"2":{"strike":[45,46],"colony":[47,48],"battleship":[49,50],"outpost":[51,52],"destroyer":[53,54],"raider":[55,56],"scout":[57,58],"starbase":[59,60],"transport":[61,62],"cruiser":[63,64]},"1":{"strike":[65,66],"colony":[67,68],"battleship":[69,70],"outpost":[71,72],"destroyer":[73,74],"scout":[75,76],"starbase":[77,78],"transport":[79,80],"cruiser":[81,82],"heavy_cruiser":[83,84]},"0":{"strike":[85,86],"colony":[87,88],"battleship":[89,90],"outpost":[91,92],"destroyer":[93,94],"scout":[95,96],"starbase":[97,98],"transport":[99,100],"heavy_cruiser":[101,102],"cruiser":[103,104]}};
+const MSET={"4":{"strike":[0,1],"colony":[2,3],"battleship":[4,5],"outpost":[6,7],"destroyer":[8,9],"scout":[10,11],"starbase":[12,13],"transport":[14,15],"cruiser":[16,17],"heavy_cruiser":[18,19],"heavy":[138,139]},"3":{"strike":[20,21],"colony":[22,23],"command":[24,25],"battleship":[26,27],"outpost":[28,29],"destroyer":[30,31],"heavy_destroyer":[32,33],"escort":[34,null],"scout":[35,36],"starbase":[37,38],"transport":[39,40],"heavy_cruiser":[41,42],"light_cruiser":[43,44]},"2":{"strike":[45,46],"colony":[47,48],"battleship":[49,50],"outpost":[51,52],"destroyer":[132,133],"raider":[55,56],"scout":[57,58],"starbase":[59,60],"transport":[61,62],"cruiser":[63,64],"light_raider":[53,54],"command":[134,135],"heavy":[136,137]},"1":{"strike":[65,66],"colony":[67,68],"battleship":[69,70],"outpost":[71,72],"destroyer":[73,74],"scout":[75,76],"starbase":[77,78],"transport":[79,80],"cruiser":[128,129],"heavy_cruiser":[83,84],"battle_cruiser":[81,82],"heavy":[130,131]},"0":{"strike":[85,86],"colony":[87,88],"battleship":[89,90],"outpost":[91,92],"destroyer":[93,94],"scout":[95,96],"starbase":[97,98],"transport":[99,100],"heavy_cruiser":[101,102],"cruiser":[103,104],"command":[125,126],"shade":[127,null]}};
 const MTYPE={scout:['scout',0],scout2:['scout',1],colony:['colony',0],troop:['transport',0],frigate:['destroyer',0],destroyer:['destroyer',1],cruiser:['cruiser',0],cruiser2:['cruiser',1],
  strike:['strike',0],strike2:['strike',1],hcruiser:['heavy_cruiser',0],command2:['heavy_cruiser',1],dread:['battleship',0],dread2:['battleship',1],shade:['battleship',1],
  bcruiser:['heavy_cruiser',0],bcruiser2:['heavy_cruiser',1],acruiser:['battleship',0],acruiser2:['battleship',1],lraider:['destroyer',0],lraider2:['destroyer',1],craider:['raider',0],craider2:['raider',1],
  marauder:['battleship',0],marauder2:['battleship',1],hdest:['heavy_destroyer',0],hdest2:['heavy_destroyer',1],escort:['escort',0],dnought:['battleship',0],dnought2:['battleship',1],bship:['battleship',0],bship2:['battleship',1]};
-const MRACE={3:{cruiser:['light_cruiser',0],cruiser2:['light_cruiser',1],hcruiser:['command',0],command2:['command',1]}};
+const MRACE={0:{hcruiser:['command',0],command2:['command',1],shade:['shade',0]},1:{bcruiser:['battle_cruiser',0],bcruiser2:['battle_cruiser',1],dread:['heavy',0],dread2:['heavy',1]},2:{lraider:['light_raider',0],lraider2:['light_raider',1],hcruiser:['command',0],command2:['command',1],dread:['heavy',0],dread2:['heavy',1]},3:{cruiser:['light_cruiser',0],cruiser2:['light_cruiser',1],hcruiser:['command',0],command2:['command',1],dread:['heavy_cruiser',0],dread2:['heavy_cruiser',1]},4:{dread:['heavy',0],dread2:['heavy',1]}};
 const modelId=(type,st)=>{const t=(MRACE[st]&&MRACE[st][type])||MTYPE[type],r=t&&MSET[st]&&MSET[st][t[0]];return r&&r[t[1]]!=null?r[t[1]]:null};
 let GLTFL=null;const gltfLoader=()=>GLTFL||(GLTFL=import('three/addons/loaders/GLTFLoader.js').then(m=>new m.GLTFLoader()).catch(()=>null));
 function loadModels(){G.mdl=G.mdl||new Map()}
@@ -2854,12 +2867,44 @@ function turnFX(){const n=$('turnfx');n.innerHTML=`<div><small>Turn</small><b>${
  if(!G.ok)return;rep.forEach((l,i)=>{if(l.x==null)return;const c=l.k==='battle'?0xff8a3d:l.k==='war'?0xff4d5e:l.k==='col'?0x4ee08a:null;if(c!=null)setTimeout(()=>burst(l.x,l.y,c),300+i*120)});
  (S.fx||[]).forEach((f,i)=>{if(!explored(key(f.x,f.y)))return;setTimeout(()=>{if(f.k==='comet')cometFX(f.x,f.y);else if(f.k==='flare')flareFX(f.x,f.y);else burst(f.x,f.y,f.k==='plague'?0x9bff6b:0x7fd8ff,60,1.2)},500+i*200)})}
 
-function shipsHtml(){const tr=UI.shr||'spy',E0=EMP.find(d=>d.trait===tr)||EMP[0];
+function shipsHtml(){const tr=UI.shr||'spy',E0=EMP.find(d=>d.trait===tr)||EMP[0],ei=Math.max(0,EMP.indexOf(E0));
  const list=ORDER.filter(t=>!SHIPS[t].only||SHIPS[t].only===tr);
- return `<h3>Starship registry</h3><p class="muted small">Every class each empire can field, with base stats and the technology needed. Mark II classes replace the originals once researched, and existing ships can be refitted at a shipyard.</p><div class="row c tight">${MAJ.map(k=>`<button class="chip${tr===k?' on':''}" data-a="shr" data-v="${k}" style="--c:${(EMP.find(e=>e.trait===k)||{}).color}">${MAJN[k]}</button>`).join('')}</div>
- <div class="codex">${list.map(t=>{const d=SHIPS[t];return `<div class="cx shp1" style="--c:${E0.color}"><div class="shh"><span class="shi" style="color:${E0.color}">${shipIcon(t,30)}</span><span><b>${esc(sName(t,tr))}</b><small class="muted">${esc(d._n||'')}${d.cloak?' · cloaks':''}${d.only?' · unique':''}</small></span></div>
+ return `<h3>Starship registry</h3><p class="muted small">Every class each empire can field, with base stats and the technology needed. Mark II classes replace the originals once researched, and existing ships can be refitted at a shipyard. Tap a ship's icon to see it in 3D.</p><div class="row c tight">${MAJ.map(k=>`<button class="chip${tr===k?' on':''}" data-a="shr" data-v="${k}" style="--c:${(EMP.find(e=>e.trait===k)||{}).color}">${MAJN[k]}</button>`).join('')}</div>
+ <div class="codex">${list.map(t=>{const d=SHIPS[t];return `<div class="cx shp1" style="--c:${E0.color}"><div class="shh">${modelId(t,ei)!=null?`<button class="shi s3b" data-a="ship3d" data-t="${t}" data-e="${ei}" style="color:${E0.color}" aria-label="View the ${esc(sName(t,tr))} in 3D">${shipIcon(t,30)}<i>3D</i></button>`:`<span class="shi" style="color:${E0.color}">${shipIcon(t,30)}</span>`}<span><b>${esc(sName(t,tr))}</b><small class="muted">${esc(d._n||'')}${d.cloak?' · cloaks':''}${d.only?' · unique':''}</small></span></div>
  <div class="shs"><span>⚔ ${Math.round(d.atk*rsf(t,S.empires[S.player]).a)}</span><span>❤ ${Math.round(d.hp*(rsf(t,S.empires[S.player]).h+rsf(t,S.empires[S.player]).s)/2)}</span><span>💰 ${Math.round(itemCost(t,S.empires[S.player]))}</span><span>➤ ${shipSpd(t,S.empires[S.player])} sector${shipSpd(t,S.empires[S.player])>1?'s':''}/turn</span><span>⌖ ${RCN[rcls(t)]} range</span>${VS[t]?`<span>◆ ${VS[t]} slot${VS[t]>1?'s':''}</span>`:''}${YD[t]?`<span>${YD[t]==='ayard'?'Adv. shipyard':'Shipyard'}</span>`:''}</div>
  <small class="muted">${esc(d.desc)}</small><small style="color:${E0.color}">${reqs(d).length?'Needs '+reqTxt(d):'Available from the start'}</small></div>`}).join('')}</div>`}
+const V3D={on:false};
+async function ship3d(t,e){
+ ship3dClose();const tr=(EMP[e]||EMP[0]).trait,col=(EMP[e]||EMP[0]).color,id=modelId(t,e);
+ const el=document.createElement('div');el.id='s3d';el.style.setProperty('--c',col);
+ el.innerHTML=`<canvas></canvas><div class="s3h"><div><b>${esc(sName(t,tr))}</b><small>${esc(MAJN[tr])} · ${esc(SHIPS[t].name)}</small></div><button class="btn" data-x="1" aria-label="Close">✕</button></div><div class="s3m">Loading model…</div><div class="s3f"><button class="btn" data-r="1">⟲ Auto-rotate</button><small>Drag to turn · pinch or scroll to zoom</small></div>`;
+ document.body.appendChild(el);V3D.on=true;V3D.el=el;
+ el.querySelector('[data-x]').onclick=ship3dClose;
+ const msg=t=>{const m=el.querySelector('.s3m');m.textContent=t||'';m.style.display=t?'':'none'};
+ try{
+  if(!T)T=await import('three');
+  const{OrbitControls}=await import('three/addons/controls/OrbitControls.js');
+  const cv=el.querySelector('canvas'),R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+  R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.15;
+  const sc=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.01,100);
+  sc.add(new T.HemisphereLight(0xbcd4ff,0x1a1020,1.2));const sun=new T.DirectionalLight(0xfff4e0,2.6);sun.position.set(3,4,2.5);sc.add(sun);const rim=new T.DirectionalLight(new T.Color(col),1.4);rim.position.set(-3,1,-4);sc.add(rim);
+  const sg=new T.BufferGeometry(),sp=[];for(let i=0;i<900;i++){const v=new T.Vector3().randomDirection().multiplyScalar(20+Math.random()*20);sp.push(v.x,v.y,v.z)}sg.setAttribute('position',new T.Float32BufferAttribute(sp,3));sc.add(new T.Points(sg,new T.PointsMaterial({color:0x9fb8e6,size:.08})));
+  const ctl=new OrbitControls(cam,cv);ctl.enableDamping=true;ctl.enablePan=false;ctl.autoRotate=true;ctl.autoRotateSpeed=1.6;ctl.minDistance=.6;ctl.maxDistance=6;
+  el.querySelector('[data-r]').onclick=()=>{ctl.autoRotate=!ctl.autoRotate};
+  const size=()=>{const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);cam.aspect=w/Math.max(h,1);cam.updateProjectionMatrix()};
+  Object.assign(V3D,{R,ctl,size});addEventListener('resize',size);size();
+  const fit=()=>{const d=1.25/Math.tan(cam.fov*Math.PI/360)/Math.min(1,cam.aspect*1.2)*.62;cam.position.set(d*.75,d*.42,d*.85);ctl.target.set(0,0,0);ctl.update()};fit();
+  const loop=()=>{if(!V3D.on||V3D.R!==R)return;V3D.raf=requestAnimationFrame(loop);ctl.update();R.render(sc,cam)};loop();
+  if(id==null){msg('No 3D model for this class yet.');return}
+  G.mdl=G.mdl||new Map();let src=G.mdl.get(id);
+  if(!src||typeof src!=='object'){if(!src)G.mdl.set(id,'loading');if(src!=='loading')loadModel(id);
+   for(let i=0;i<300&&V3D.on;i++){await new Promise(r=>setTimeout(r,100));src=G.mdl.get(id);if(src==='fail'||(src&&typeof src==='object'))break}}
+  if(!V3D.on||V3D.R!==R)return;
+  if(!src||typeof src!=='object'){msg('This model could not be loaded.');return}
+  const g=src.clone(true);g.rotation.y=Math.PI*.15;sc.add(g);msg('')}
+ catch(err){msg('3D viewing is not available on this device.')}}
+function ship3dClose(){V3D.on=false;if(V3D.raf)cancelAnimationFrame(V3D.raf);if(V3D.size)removeEventListener('resize',V3D.size);if(V3D.ctl)V3D.ctl.dispose();if(V3D.R){V3D.R.dispose();V3D.R.forceContextLoss&&V3D.R.forceContextLoss()}if(V3D.el)V3D.el.remove();Object.assign(V3D,{R:null,ctl:null,el:null,size:null,raf:0})}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&V3D.on)ship3dClose()});
 function codexHtml(){const f=UI.cxf||'all';const list=MCAT.map((c,i)=>i).filter(i=>f==='all'||minorLore(i).al===f);
  return `<h3>Minor race codex</h3><p class="muted">${MCAT.length} species. Each game uses a random selection. Gifts work 30% better on races aligned with you, and their goodwill fades more slowly; distrustful races are harder to win over.</p><div class="row c tight"><button class="chip${f==='all'?' on':''}" data-a="cxf" data-v="all">All</button>${MAJ.map(k=>`<button class="chip${f===k?' on':''}" data-a="cxf" data-v="${k}" style="--c:${(EMP.find(e=>e.trait===k)||{}).color}">${MAJN[k]}</button>`).join('')}</div>
  <div class="codex">${list.map(i=>{const c=MCAT[i],L=minorLore(i);return `<details class="cx"><summary>${portrait(i,48,false)}<span><b>${c.race}</b><small>${LFORM[L.form]} · ${MTRAIT[L.trait].n} · ${c.c}${EMPATH.has(c.race)?' · <b style="color:#5effd2">Empathic</b>':''}${c.race==='Ringwrights'?' · <b style="color:#ffd77a">Very rare</b>':''}</small><small>Leans <b style="color:${(EMP.find(e=>e.trait===L.al)||{}).color}">${MAJN[L.al]}</b> · wary of ${MAJN[L.opp]}</small></span></summary><div class="cxb">${portrait(i,150,false)}<p>${esc(L.story)}</p><h4>Greetings</h4>${MAJ.map(k=>`<p class="gq"><b style="color:${(EMP.find(e=>e.trait===k)||{}).color}">To the ${MAJN[k]}:</b> “${esc(minorGreet(i,k))}”</p>`).join('')}</div></details>`}).join('')}</div>`}
@@ -3059,6 +3104,7 @@ document.addEventListener('click',ev=>{
   case'book':UI.bk=null;if(S&&!UI.demo&&!$('titleM')){bookModal();return}UI.bkIn=0;UI.menu='book';return startModal();
   case'bk':{const i=+b.dataset.i;UI.bk=i<0?null:i;if($('bookM'))bookModal();else startModal();const m=document.querySelector('.book');m&&m.scrollIntoView&&m.scrollIntoView({block:'start'});return}
   case'newcamp':UI.menu='solo';UI.step=0;return startModal();
+  case'ship3d':{ship3d(b.dataset.t,+b.dataset.e);return}
   case'shr':{UI.shr=b.dataset.v;const sc=document.querySelector('.menu');const y=sc?sc.scrollTop:0;startModal();const s2=document.querySelector('.menu');if(s2)s2.scrollTop=y;return}
   case'cxf':{UI.cxf=b.dataset.v;const sc=document.querySelector('.modal .mbox');const y=sc?sc.scrollTop:0;startModal();const s2=document.querySelector('.modal .mbox');if(s2)s2.scrollTop=y;return}
   case'opt':UI[b.dataset.k]=b.dataset.v;if(UI.menu==='solo'&&selIn(b))return;return startModal();
