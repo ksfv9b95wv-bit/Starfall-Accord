@@ -2612,10 +2612,17 @@ function drawMon(c,s){(S.mon||[]).forEach(m=>{if(m.hp<=0||!monSeen(S.player,m))r
 // 3D landmarks and creatures: the Halcyon Ring (157) round its star, and space creatures shown with their V3 models
 const MON3D={bandit:{id:105,sc:.3,y:.32,bob:2},convoy:{id:108,sc:.22,y:.3,bob:1.6,n:[[-.2,.1],[0,-.08],[.2,.1]]},shard:{id:118,sc:.62,y:.4,bob:.8,spin:.25,aura:1},
  song:{id:121,sc:.58,y:.38,bob:.6,aura:1},cube:{id:115,sc:.5,y:.42,bob:.5,spin:.08},nexus:{id:156,sc:.86,y:.42,bob:.7,tilt:-.75,rift:1}};
+// Halcyon Ring energy beams: twelve collectors (supplied anchor points, metres in model space) drawing light from the central star
+const HALC=[[834,42,209],[618,42,598],[237,42,827],[-209,42,834],[-598,42,618],[-827,42,237],[-834,42,-209],[-618,42,-598],[-237,42,-827],[209,42,-834],[598,42,-618],[827,42,-237]];
+function ringBeams(g){const out=[],Y=new T.Vector3(0,1,0);G.hbGeo=G.hbGeo||new T.CylinderGeometry(5,14,1,6,1,true);
+ HALC.forEach(([x,y,z])=>{const to=new T.Vector3(x,y,z),dir=to.clone().normalize(),from=dir.clone().multiplyScalar(170).setY(0),len=to.distanceTo(from);
+  const c=new T.Mesh(G.hbGeo,new T.MeshBasicMaterial({color:0x6fe8ff,transparent:true,opacity:.4,blending:T.AdditiveBlending,depthWrite:false}));c.scale.set(1,len,1);c.position.copy(from).add(to).multiplyScalar(.5);c.quaternion.setFromUnitVectors(Y,to.clone().sub(from).normalize());
+  const sp=new T.Sprite(new T.SpriteMaterial({map:G.glow,color:0x8ff4ff,blending:T.AdditiveBlending,transparent:true,opacity:.7,depthWrite:false}));sp.position.copy(to);sp.scale.setScalar(90);
+  g.add(c,sp);out.push({c,s:sp})});return out}
 function syncLandmarks(){if(!G.ok)return;G.lm=G.lm||new Map();const want=new Set();
  S.systems.forEach(t=>{if(!t.ring||!explored(key(t.x,t.y)))return;const id='r'+t.id;let o=G.lm.get(id);
   if(!o){const src=getModel(157);if(!src)return;const g=src.clone(true),w=new T.Group(),tilt=new T.Group();g.scale.multiplyScalar(.94);tilt.add(g);tilt.rotation.x=.32;tilt.rotation.z=-.18;w.add(tilt);
-   w.position.set(wx(t.x,t.y),.05,wz(t.y));w.userData.tick=(tm,dt)=>{g.rotation.y+=dt*.04};G.scene.add(w);G.lm.set(id,o=w)}want.add(id)});
+   w.position.set(wx(t.x,t.y),.05,wz(t.y));const bm=ringBeams(g);w.userData.tick=(tm,dt)=>{g.rotation.y+=dt*.04;bm.forEach((b,i)=>{const p=.5+.5*Math.sin(tm*2.2-i*.9);b.c.material.opacity=.18+.5*p;b.s.material.opacity=.35+.6*p;b.s.scale.setScalar(70+40*p)})};G.scene.add(w);G.lm.set(id,o=w)}want.add(id)});
  (S.mon||[]).forEach(m=>{if(m.hp<=0||!monSeen(S.player,m))return;const def=MON3D[m.k];if(!def)return;const id='n'+m.id,to={x:wx(m.x,m.y),z:wz(m.y)};let o=G.lm.get(id);
   if(!o){const src=getModel(def.id);if(!src)return;const w=new T.Group(),hold=new T.Group();w.add(hold);
    (def.n||[[0,0]]).forEach(([ox,oz])=>{const g=src.clone(true);g.scale.multiplyScalar(def.sc);g.position.set(ox,0,oz);hold.add(g)});
