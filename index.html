@@ -2326,6 +2326,7 @@ function loop(){requestAnimationFrame(loop);if(document.hidden)return;const dt=M
   if(f.ring){f.ring.scale.setScalar(1+r*6);f.ring.material.opacity=1-r}
   if(r>=1){[f.p,f.ring,f.obj].forEach(x=>x&&G.scene.remove(x));if(f.done)f.done();return false}return true});
  G.fx=keep.concat(G.fx);
+ if(RV.draw)try{RV.draw(dt)}catch(e){RV.draw=null;RV.msg&&RV.msg('3D view error: '+(e&&e.message||e))}
  G.comp.render()}
 function cometFX(x,y){const mat=new T.SpriteMaterial({map:G.glow,color:0xcfeaff,blending:T.AdditiveBlending,transparent:true,depthWrite:false}),head=new T.Sprite(mat);head.scale.setScalar(.55);G.scene.add(head);
  const sx=wx(x,y)+4,sy=7,sz=wz(y)-5,ex=wx(x,y),ez=wz(y),trail=[];
@@ -2929,17 +2930,27 @@ function shipsHtml(){const tr=UI.shr||'spy',L=regList(),n=L.length,i=((UI.shi||0
  <div class="rgs" id="rgst">${regStats(x)}</div>
  <button class="btn wide" data-a="menu" data-m="main">Return to main menu</button>`}
 const RV={};
-function regClose(){RV.on=false;if(RV.raf)cancelAnimationFrame(RV.raf);if(RV.size)removeEventListener('resize',RV.size);if(RV.ctl)RV.ctl.dispose();if(RV.R){RV.R.dispose();RV.R.forceContextLoss&&RV.R.forceContextLoss()}Object.assign(RV,{R:null,ctl:null,size:null,raf:0,g:null,host:null})}
+function regClose(){RV.on=false;RV.draw=null;if(RV.ctl)RV.ctl.dispose();Object.assign(RV,{R:null,ctl:null,g:null,host:null})}
+// The registry viewer borrows the game's own renderer (phones allow only a few 3D contexts): each frame it draws the ship
+// into a corner of the main canvas, copies that onto the registry canvas, then the galaxy is drawn over it as normal.
 async function regMount(){regClose();const host=document.getElementById('regv');if(!host)return;RV.on=true;RV.host=host;const msg=t=>{const m=host.querySelector('.rgm');if(m){m.textContent=t||'';m.style.display=t?'':'none'}};RV.msg=msg;
- try{if(!T)T=await import('three');const{OrbitControls}=await import('three/addons/controls/OrbitControls.js');if(RV.host!==host||!host.isConnected)return;
-  const cv=host.querySelector('canvas'),R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.15;
+ if(!G.ok||!G.R||!T){msg('3D viewing is not available on this device.');return}
+ try{const{OrbitControls}=await import('three/addons/controls/OrbitControls.js');if(RV.host!==host||!host.isConnected)return;
+  const R=G.R,cv=host.querySelector('canvas'),ctx=cv.getContext('2d');
   const sc=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.01,100);sc.add(new T.HemisphereLight(0xbcd4ff,0x1a1020,1.2));const sun=new T.DirectionalLight(0xfff4e0,2.6);sun.position.set(3,4,2.5);sc.add(sun);const rim=new T.DirectionalLight(0x8fb4ff,1.4);rim.position.set(-3,1,-4);sc.add(rim);RV.rim=rim;
   const sg=new T.BufferGeometry(),sp=[];for(let k=0;k<700;k++){const v=new T.Vector3().randomDirection().multiplyScalar(20+Math.random()*20);sp.push(v.x,v.y,v.z)}sg.setAttribute('position',new T.Float32BufferAttribute(sp,3));sc.add(new T.Points(sg,new T.PointsMaterial({color:0x9fb8e6,size:.08})));
   const ctl=new OrbitControls(cam,cv);ctl.enableDamping=true;ctl.enablePan=false;ctl.autoRotate=true;ctl.autoRotateSpeed=1.6;ctl.minDistance=.6;ctl.maxDistance=6;
-  const size=()=>{const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);cam.aspect=w/Math.max(h,1);cam.updateProjectionMatrix()};
-  Object.assign(RV,{R,ctl,size,sc,cam});addEventListener('resize',size);size();
+  Object.assign(RV,{R,ctl,sc,cam});cam.aspect=Math.max(cv.clientWidth,1)/Math.max(cv.clientHeight,1);cam.updateProjectionMatrix();
   const d=1.25/Math.tan(cam.fov*Math.PI/360)/Math.min(1,cam.aspect*1.2)*.62;cam.position.set(d*.75,d*.42,d*.85);ctl.target.set(0,0,0);ctl.update();RV.home=cam.position.clone();
-  const loop=()=>{if(!RV.on||RV.R!==R)return;if(!host.isConnected){regClose();return}RV.raf=requestAnimationFrame(loop);ctl.update();R.render(sc,cam)};loop();
+  const vp=new T.Vector4(),cc=new T.Color(),bg=new T.Color(0x070b18);
+  RV.draw=()=>{if(!host.isConnected){regClose();return}
+   const dom=R.domElement,pr=R.getPixelRatio(),w=Math.min(cv.clientWidth,dom.width/pr|0),h=Math.min(cv.clientHeight,dom.height/pr|0);if(w<2||h<2)return;
+   const pw=Math.round(w*pr),ph=Math.round(h*pr);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
+   if(Math.abs(cam.aspect-w/h)>.001){cam.aspect=w/h;cam.updateProjectionMatrix()}ctl.update();
+   R.getViewport(vp);const ca=R.getClearAlpha(),te=R.toneMappingExposure,rt=R.getRenderTarget();R.getClearColor(cc);
+   R.setRenderTarget(null);R.setViewport(0,0,w,h);R.setScissor(0,0,w,h);R.setScissorTest(true);R.setClearColor(bg,1);R.toneMappingExposure=1.15;R.clear();R.render(sc,cam);
+   ctx.drawImage(dom,0,dom.height-ph,pw,ph,0,0,pw,ph);
+   R.setScissorTest(false);R.setViewport(vp);R.setClearColor(cc,ca);R.toneMappingExposure=te;R.setRenderTarget(rt)};
   regModel()}catch(err){msg('3D viewing is not available on this device.')}}
 async function regModel(){if(!RV.R)return;const L=regList(),x=L[UI.shi]||L[0],R=RV.R,want=x.mid;RV.want=want;
  if(RV.g){RV.sc.remove(RV.g);RV.g=null}RV.rim.color.set(x.col);
