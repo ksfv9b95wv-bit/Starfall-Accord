@@ -10,6 +10,8 @@
   const ORDERS = ['charge', 'assault', 'circle', 'strafe', 'evade', 'flank', 'pursue', 'standoff', 'focus_fire', 'escort', 'screen', 'hold_position', 'ambush', 'board', 'ram', 'retreat', 'repair', 'surrender', 'hail'];
   const FORMS = ['wedge', 'line', 'column', 'sphere', 'echelon', 'screen', 'flagship_escort'];
   const TRAIT_ATK = { atk: 1.10, spy: 1.15 };   // existing game faction multipliers (attack)
+  const NEVER_RETREAT = { atk: true };          // Ashdarians seek a glorious death: they never retreat or surrender on their own
+  const LUCK_SIDE = .07, LUCK_SHIP = .03, LUCK_CAP = .15;   // fortune of battle: per-side and per-ship performance rolls
 
   /* ---------- vectors ---------- */
   const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -27,6 +29,7 @@
     ax = norm(ax); const k = maxAng, ck = Math.cos(k), sk = Math.sin(k);
     return norm(add(add(mul(v, ck), mul(cross(ax, v), sk)), mul(ax, dot(ax, v) * (1 - ck))));
   }
+  function gauss(r) { const u = Math.max(1e-9, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
   function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
   /* ---------- setup ---------- */
@@ -46,8 +49,9 @@
     }
     return S;
   }
-  function shipStats(D, gt, fac, research, rigId) {
+  function shipStats(D, gt, fac, research, rigId, strength) {
     let base = D.ships[gt];
+    if (strength) base = { atk: Math.round(strength * ((D.stationRules && D.stationRules.attackRatio) || .4)), hp: strength, spd: 0, rng: 0 };   // world defence split across its orbital batteries
     if (!base && D.stations[gt] != null) base = { atk: Math.round(D.stations[gt] * ((D.stationRules && D.stationRules.attackRatio) || .4)), hp: D.stations[gt], spd: 0, rng: 0 };   // game base strength 30/51/80/136, attack ratio provisional
     if (!base && D.proposals[rigId]) base = D.proposals[rigId];
     if (!base) base = { atk: 5, hp: 10, spd: 0, rng: 0 };
@@ -58,7 +62,7 @@
 
   function makeShip(D, b, spec, side, idx, pos, fwd) {
     const rig = D.rigs[spec.shipId], gt = spec.gameType, fac = side.faction;
-    const st = spec.atk != null ? { atk: spec.atk, hp: spec.hp, spd: 0 } : shipStats(D, gt, fac, b.research, spec.shipId);
+    const st = spec.atk != null ? { atk: spec.atk, hp: spec.hp, spd: 0 } : shipStats(D, gt, fac, b.research, spec.shipId, spec.strength);
     const mob = D.balance.mobility.types[gt] || { maxSpeedKmS: 0, accelKmS2: 0, turnDegS: 0, pitchDegS: 0, rollDegS: 0, massKt: 2000, sizeClass: 'station' };
     const def = D.balance.defence.types[gt] || { shieldShareOfHull: .5, shieldRechargePerSec: .01, armourShareOfHull: .3, armourReduction: .2 };
     const crew = D.balance.crew.ranks[spec.crew || 'regular'] || D.balance.crew.ranks.regular;
@@ -70,7 +74,7 @@
     const dmax = Math.max(...dist6), scap = dist6.map(d => S * d / dmax);   // strongest sector holds the full shield share, so one direction costs shield + armour + structure = hull
     const u = [0, 1, 0], f = norm(fwd), l = norm(cross(u, f));
     const s = {
-      id: side.id + ':' + idx, sideId: side.id, side, idx, gt, rigId: spec.shipId, rig, fac, name: rig ? rig.d : gt,
+      id: side.id + ':' + idx, sideId: side.id, side, idx, gt, rigId: spec.shipId, rig, fac, name: rig ? rig.d : gt === 'battery' ? 'Orbital battery' : gt,
       pos: pos.slice(), vel: [0, 0, 0], f, u: cross(f, l), l, bank: 0,
       radius: rig ? Math.max(rig.dim[0], rig.dim[2]) * .5 : .2, sizeClass: mob.sizeClass || sizeClassOf(D, gt),
       armRed: def.armourReduction || 0, isStation: !mob.maxSpeedKmS, atk: st.atk, H, maxShield: scap.slice(), shield: scap.map(x => x * hull0), rech: def.shieldRechargePerSec, armourMax: Ar, armour: Ar * hull0, structMax: Str, struct: Str * hull0,
@@ -108,13 +112,17 @@
     for (const sd of scn.sides) {
       const side = { id: sd.side, faction: sd.faction, ai: sd.aiDifficulty || 'normal', formation: FORMS.includes(sd.formation) ? sd.formation : 'line', orders: (sd.orders || []).slice().sort((a, b2) => a.atSec - b2.atSec), oi: 0, morale: D.balance.morale.startMorale || 70, moraleEv: {}, surrendered: false, focus: null, ships: [], flagship: null };
       b.sides[sd.side] = side;
-      const list = []; sd.ships.forEach(sp => { for (let i = 0; i < (sp.count || 1); i++) list.push(sp); });
+      side.site = sd.site || null;   // defending a world, outpost or starbase: the fleet stands by it rather than retreating
+      side.luck = opt.noLuck ? 0 : clamp(gauss(b.rnd) * LUCK_SIDE, -LUCK_CAP, LUCK_CAP);
+      const list = [], fixed = []; sd.ships.forEach(sp => { for (let i = 0; i < (sp.count || 1); i++) (sp.atKm ? fixed : list).push(sp); });   // atKm: emplaced defences (stations, orbital batteries) sit at set offsets
       const fwd = sd.facing || [0, 0, sd.startKm[2] < 0 ? 1 : -1], f = norm(fwd), l = norm(cross([0, 1, 0], f));
       const spacing = Math.max(.9, ...list.map(sp => { const r = D.rigs[sp.shipId]; return r ? Math.max(r.dim[0], r.dim[2]) * 2.2 : 1; }));
       const slots = formationSlots(side.formation, list.length, spacing);
+      const fixCount = {};
+      fixed.forEach(sp => { const k = sp.shipId + ':' + sp.gameType, j = fixCount[k] = (fixCount[k] || 0) + 1; const n = sp.count || 1, ring = sp.ringKm || 0, a = 2 * Math.PI * (j - 1) / n; list.push(Object.assign({ _o: [sp.atKm[0] + ring * Math.cos(a), sp.atKm[1], sp.atKm[2] + ring * Math.sin(a)] }, sp)); slots.push(null); });
       list.forEach((sp, i) => {
-        const o = slots[i], p = add(sd.startKm, add(add(mul(l, o[0]), [0, o[1], 0]), mul(f, o[2])));
-        const s = makeShip(D, b, sp, side, i, p, f); s.slot = o; b.ships.push(s); side.ships.push(s);
+        const o = sp._o || slots[i], p = add(sd.startKm, add(add(mul(l, o[0]), [0, o[1], 0]), mul(f, o[2])));
+        const s = makeShip(D, b, sp, side, i, p, f); s.slot = o; s.luck = side.luck + (opt.noLuck ? 0 : clamp(gauss(b.rnd) * LUCK_SHIP, -.08, .08)); b.ships.push(s); side.ships.push(s);
       });
       side.flagship = side.ships.slice().sort((x, y) => y.H + y.atk - (x.H + x.atk))[0];
       side.spacing = spacing;
@@ -185,11 +193,11 @@
     if (my > th * 3 && !side.moraleEv.vic && foes.length) { side.moraleEv.vic = 1; side.morale += ev.victory_in_sight; }
     side.morale = clamp(side.morale, 0, 100);
     const st = moraleState(b, side);
-    if (st.willSurrender && side.ai !== 'easy' && my < th * .25 && mine.length <= 2 && foes.length) side.surrendered = true;
+    if (!NEVER_RETREAT[side.faction] && st.willSurrender && side.ai !== 'easy' && my < th * .25 && mine.length <= 2 && foes.length) side.surrendered = true;
     if (side.focus && (!side.focus.alive || side.focus.status !== 'active')) side.focus = null;
     mine.forEach(s => {
       const ret = s.fprof.retreatThreshold || .2;
-      if (!s.isStation && s.order !== 'retreat' && ((st.willRetreat && hullFrac(s) < .6) || (side.ai !== 'easy' && hullFrac(s) < ret && foes.length && th > my))) { s.order = 'retreat'; s.state = {}; }
+      if (!s.isStation && !NEVER_RETREAT[s.fac] && !side.site && s.order !== 'retreat' && ((st.willRetreat && hullFrac(s) < .6) || (side.ai !== 'easy' && hullFrac(s) < ret && foes.length && th > my))) { s.order = 'retreat'; s.state = {}; }
     });
   }
   function moraleState(b, side) {
@@ -400,6 +408,7 @@
     if (s.order === 'evade') p *= .85;
     if (b.t < s.ambushUntil) p *= 1.5;
     if (T.cloaked) p *= .5;
+    p *= 1 + (s.luck || 0) * .5;
     return clamp(p, .02, .98);
   }
   function sectorOf(T, fromPoint) {
@@ -484,7 +493,7 @@
       const cyc = (h.w.cycleSec || 2) * (tier.cycleMult || 1);
       h.cd = cyc;
       const pw = powerMult(b, s, 'weapons') * (.5 + .5 * zf);
-      const shotDmg = h.dps * cyc * pw / Math.max(1, h.w.burst || 1);
+      const shotDmg = h.dps * cyc * pw * (1 + (s.luck || 0)) / Math.max(1, h.w.burst || 1);
       const from = hpWorld(s, h);
       if (P) {   // intercept ordnance
         for (let i = 0; i < (h.w.burst || 1); i++) if (b.rnd() < (h.w.baseAccuracy || .7) * .9 * s.crew.accuracyMult) { P.alive = false; b.stats.intercepted++; event(b, { k: 'intercept', s: s.id, hp: h.k, at: P.pos.slice(), p: P.id }); break; }
@@ -639,7 +648,7 @@
       out.sides[id] = {
         ships: S.length, survived: S.filter(s => s.status === 'active').length, destroyed: S.filter(s => s.status === 'destroyed').length,
         escaped: S.filter(s => s.status === 'escaped').length, captured: S.filter(s => s.status === 'captured').length, surrendered: b.sides[id].surrendered,
-        morale: Math.round(b.sides[id].morale), shots: S.reduce((a, s) => a + s.shots, 0), hits: S.reduce((a, s) => a + s.hits, 0),
+        morale: Math.round(b.sides[id].morale), luck: +(b.sides[id].luck || 0).toFixed(3), shots: S.reduce((a, s) => a + s.shots, 0), hits: S.reduce((a, s) => a + s.hits, 0),
         dmgDealt: S.reduce((a, s) => a + s.dmgDealt, 0), hullLeft: S.filter(s => s.status === 'active').reduce((a, s) => a + hullFrac(s), 0),
         arcUptime: (() => { let a = 0, t = 0; S.forEach(s => s.hps.forEach(h => { if (h.cat !== 'point_defence') { a += h.inArcTime; t += h.totalTime; } })); return t ? a / t : 0; })(),
         subsystems: S.map(s => Object.assign({}, s.sub)), firstHit: S.map(s => s.firstHitSector)
