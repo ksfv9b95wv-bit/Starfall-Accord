@@ -2774,6 +2774,8 @@ async function bvOpen(scn,opt={}){
  cam.position.set(0,16,-30);ctl.target.set(0,0,0);
  const b=SFCE.create(scn,D,{seed:opt.seed||((Math.random()*1e9)|0),events:true});
  Object.assign(BV,{on:true,b,scene,cam,comp,ctl,root,time:0,acc:0,speed:1,paused:false,sel:null,camMode:'cinematic',fx:[],objs:new Map(),pobj:new Map(),obs:[],evI:0,ended:false,player:opt.player||'A',spread:20,minFps:99,scn});
+ const wsd=Object.values(b.sides).find(sd=>(scn.sides.find(x=>x.side===sd.id)||{}).site==='world');
+ if(wsd){const z=(scn.sides.find(x=>x.side===wsd.id).startKm[2]>0?1:-1)*24,pl=new T.Mesh(new T.SphereGeometry(7,48,32),new T.MeshStandardMaterial({color:0x3f6f9a,roughness:.85,emissive:0x0a1a2a}));pl.position.set(-6,-4,z);scene.add(pl);const at=new T.Sprite(new T.SpriteMaterial({map:bvTex('exhaust_core'),color:0x6fb4ff,transparent:true,opacity:.35,blending:T.AdditiveBlending,depthWrite:false}));at.scale.setScalar(19);at.position.copy(pl.position);scene.add(at)}
  const grav=b.env.gravity;if(grav){const c=grav.centreKm||[0,0,0],hole=new T.Mesh(new T.SphereGeometry(grav.eventHorizonKm||1,32,16),new T.MeshBasicMaterial({color:0x000000}));hole.position.set(c[0],c[1],c[2]);scene.add(hole);
   const disc=new T.Mesh(new T.RingGeometry((grav.eventHorizonKm||1)*1.3,(grav.eventHorizonKm||1)*5,64),new T.MeshBasicMaterial({map:bvTex('shockwave_ring'),color:0xffa860,transparent:true,opacity:.75,blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false}));disc.rotation.x=-Math.PI/2+.25;disc.position.copy(hole.position);scene.add(disc);BV.disc=disc;
   const glow=new T.Sprite(new T.SpriteMaterial({map:bvTex('exhaust_core'),color:0xb48cff,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false}));glow.scale.setScalar((grav.eventHorizonKm||1)*7);glow.position.copy(hole.position);scene.add(glow)}
@@ -2825,17 +2827,29 @@ function bvHud(){
 function bvResult(){
  const b=BV.b;if(!b)return;const r=SFCE.summary(b),me=BV.player,won=r.winner===me;
  const line=id=>{const x=r.sides[id];return `<tr><td>${esc(MAJN[b.sides[id].faction]||b.sides[id].faction)}</td><td>${x.survived}</td><td>${x.destroyed}</td><td>${x.escaped}</td><td>${x.captured}</td><td>${x.shots?Math.round(100*x.hits/x.shots):0}%</td></tr>`};
- $('bvEnd').innerHTML=`<div class="bvCard"><h3>${r.winner==='draw'?'Stalemate':won?'Victory':'Defeat'}</h3><p class="muted">${esc(r.reason)} after ${Math.floor(r.t/60)}m ${Math.round(r.t%60)}s</p><table class="bvT"><tr><th></th><th>Left</th><th>Lost</th><th>Fled</th><th>Taken</th><th>Hit rate</th></tr>${line('A')}${line('B')}</table><p class="muted small">Lowest frame rate this battle: ${BV.minFps<99?Math.round(BV.minFps):'–'} fps</p><button class="btn" data-bv="again">Fight again</button> <button class="btn ghost" data-bv="exit">Back to menu</button></div>`;
+ $('bvEnd').innerHTML=`<div class="bvCard"><h3>${r.winner==='draw'?'Stalemate':won?'Victory':'Defeat'}</h3><p class="muted">${esc(r.reason)} after ${Math.floor(r.t/60)}m ${Math.round(r.t%60)}s</p><table class="bvT"><tr><th></th><th>Left</th><th>Lost</th><th>Fled</th><th>Taken</th><th>Hit rate</th></tr>${line('A')}${line('B')}</table>${Math.abs((r.sides.A.luck||0)-(r.sides.B.luck||0))>.04?`<p class="muted small">Fortune favoured ${esc(MAJN[b.sides[(r.sides.A.luck>r.sides.B.luck)?'A':'B'].faction]||'')} in this battle.</p>`:''}<p class="muted small">Lowest frame rate this battle: ${BV.minFps<99?Math.round(BV.minFps):'–'} fps</p><button class="btn" data-bv="again">Fight again</button> <button class="btn ghost" data-bv="exit">Back to menu</button></div>`;
  $('bvEnd').style.display='flex'}
 
 // ---- battle menu: the 40 test scenarios plus a quick skirmish ----
-const BVSK={me:'spy',foe:'atk',size:'medium',env:'deep_space'};
-const BV_FLEET={small:['destroyer','destroyer','cruiser'],medium:['destroyer','destroyer','destroyer','cruiser','cruiser','hcruiser'],large:['frigate','frigate','destroyer','destroyer','destroyer','destroyer','cruiser','cruiser','hcruiser','dread']};
-function bvDesign(D,fac,gt){let best=null;for(const id in D.rigs){const r=D.rigs[id];if(r.f!==fac)continue;if(r.gt===gt){best=+id;break}if(!best&&(r.also||[]).includes(gt))best=+id}return best}
+const BVSK={me:'spy',foe:'atk',size:'medium',env:'deep_space',role:'attack',site:'starbase'};
+// Attackers commit their best ships; defenders use whatever is to hand but fight beside their world, outpost or starbase.
+const BV_BEST={small:['hcruiser','cruiser2','cruiser2'],medium:['dread','hcruiser','hcruiser','cruiser2','cruiser2','destroyer'],large:['dread','dread','hcruiser','hcruiser','hcruiser','cruiser2','cruiser2','cruiser2','destroyer','destroyer']};
+const BV_MIXED={small:['cruiser','destroyer','frigate'],medium:['cruiser','cruiser','destroyer','destroyer','frigate','scout'],large:['hcruiser','cruiser','cruiser','destroyer','destroyer','destroyer','frigate','frigate','scout','scout']};
+const BV_FALL={dread:['dread','dnought','bship','hcruiser','cruiser2'],hcruiser:['hcruiser','command2','acruiser','cruiser2','cruiser'],cruiser2:['cruiser2','strike2','cruiser'],cruiser:['cruiser','strike','cruiser2'],destroyer:['destroyer','hdest','frigate'],frigate:['frigate','destroyer','escort'],scout:['scout','scout2','frigate']};
+function bvDesign(D,fac,gt){let best=null;for(const id in D.rigs){const r=D.rigs[id];if(r.f!==fac)continue;if(r.gt===gt){best=+id;break}if(best==null&&(r.also||[]).includes(gt))best=+id}return best}
+function bvShipPick(D,fac,want){for(const gt of (BV_FALL[want]||[want])){const id=bvDesign(D,fac,gt);if(id!=null&&D.ships[gt])return {gt,id}}return null}
 function bvSkirmish(D){
- const mk=(fac,side,z)=>{const ships=[];BV_FLEET[BVSK.size].forEach(gt=>{let t=gt;let id=bvDesign(D,fac,t);if(id==null){t='cruiser';id=bvDesign(D,fac,t)}if(id==null)return;const ex=ships.find(x=>x.gameType===t);if(ex)ex.count++;else ships.push({shipId:id,gameType:t,count:1,crew:'regular',power:'balanced',hull:1})});
-  const fp=D.balance.factions.factions[fac]||{};return {side,faction:fac,aiDifficulty:'normal',ships,formation:fp.preferredFormation||'line',startKm:[0,0,z],facing:[0,0,z<0?1:-1],orders:[{atSec:0,order:side==='A'?'charge':(fp.preferredOrders||['charge'])[0]==='ambush'?'charge':(fp.preferredOrders||['charge'])[0],target:'nearest'}]}};
- return {id:'skirmish',title:'Skirmish',environment:BVSK.env,researchLevels:{weap:3,cons:3,comp:3,energy:3,prop:3,bio:3},sides:[mk(BVSK.me,'A',-14),mk(BVSK.foe,'B',14)],timeLimitSec:900}}
+ const iAttack=BVSK.role==='attack',defFac=iAttack?BVSK.foe:BVSK.me,atkFac=iAttack?BVSK.me:BVSK.foe;
+ const fleet=(fac,list)=>{const ships=[];list.forEach(w=>{const p=bvShipPick(D,fac,w);if(!p)return;const ex=ships.find(x=>x.shipId===p.id);if(ex)ex.count++;else ships.push({shipId:p.id,gameType:p.gt,count:1,crew:'regular',power:'balanced',hull:1})});return ships};
+ const atkShips=fleet(atkFac,BV_BEST[BVSK.size]),defShips=fleet(defFac,BV_MIXED[BVSK.size]);
+ const site=BVSK.site,big=BVSK.size==='large';let siteShips=[];
+ if(site==='world')siteShips=[{shipId:217,gameType:'battery',count:big?6:4,crew:'regular',power:'balanced',hull:1}];
+ else if(site==='outpost'||site==='starbase'){const gt=site+(big?'2':'');const id=bvDesign(D,defFac,gt);if(id!=null)siteShips=[{shipId:id,gameType:gt,count:1,crew:'regular',power:'balanced',hull:1}]}
+ const fpA=D.balance.factions.factions[atkFac]||{},fpD=D.balance.factions.factions[defFac]||{};
+ const attacker={faction:atkFac,aiDifficulty:'normal',ships:atkShips,formation:fpA.preferredFormation||'wedge',startKm:[0,0,iAttack?-14:14],facing:[0,0,iAttack?1:-1],orders:[{atSec:0,order:'charge',target:'nearest'}]};
+ const defender={faction:defFac,aiDifficulty:'normal',ships:defShips.concat(siteShips),formation:'screen',startKm:[0,0,iAttack?12:-12],facing:[0,0,iAttack?-1:1],orders:[{atSec:0,order:site==='open'?'charge':'screen',target:'nearest'}],site:site==='open'?null:site};
+ const A=Object.assign({side:'A'},iAttack?attacker:defender),B=Object.assign({side:'B'},iAttack?defender:attacker);
+ return {id:'skirmish',title:'Skirmish',environment:BVSK.env,researchLevels:{weap:4,cons:4,comp:4,energy:4,prop:4,bio:4},sides:[A,B],timeLimitSec:900}}
 function battleMenu(back){
  const D=window.SFC;
  if(!D){bvEnsure().then(()=>{if(UI.menu==='battle')startModal()}).catch(()=>{});return `<h3>Tactical combat</h3><p class="muted">Loading combat data…</p>${back}`}
@@ -2847,6 +2861,9 @@ function battleMenu(back){
  <div class="row c tight">${MAJ.map(k=>`<button class="chip${BVSK.me===k?' on':''}" data-a="bvs" data-f="me" data-v="${k}">${MAJN[k]}</button>`).join('')}</div>
  <p class="muted small" style="margin:4px 0">against</p>
  <div class="row c tight">${MAJ.map(k=>`<button class="chip${BVSK.foe===k?' on':''}" data-a="bvs" data-f="foe" data-v="${k}">${MAJN[k]}</button>`).join('')}</div>
+ <div class="row c tight">${[['attack','You attack'],['defend','You defend']].map(([k,n])=>`<button class="chip${BVSK.role===k?' on':''}" data-a="bvs" data-f="role" data-v="${k}">${n}</button>`).join('')}</div>
+ <div class="row c tight">${[['open','Open space'],['world','At a world'],['outpost','At an outpost'],['starbase','At a starbase']].map(([k,n])=>`<button class="chip${BVSK.site===k?' on':''}" data-a="bvs" data-f="site" data-v="${k}">${n}</button>`).join('')}</div>
+ <p class="muted small" style="margin:2px 0 6px">The attacker brings their best ships; the defender fights with a mixed fleet beside their world's orbital batteries, outpost or starbase.</p>
  <div class="row c tight">${['small','medium','large'].map(k=>`<button class="chip${BVSK.size===k?' on':''}" data-a="bvs" data-f="size" data-v="${k}">${k[0].toUpperCase()+k.slice(1)} fleets</button>`).join('')}</div>
  <div class="row c tight">${envs.map(k=>`<button class="chip${BVSK.env===k?' on':''}" data-a="bvs" data-f="env" data-v="${k}">${k.replace(/_/g,' ')}</button>`).join('')}</div>
  <button class="btn wide" data-a="bvgo" data-v="skirmish">Start skirmish</button>
