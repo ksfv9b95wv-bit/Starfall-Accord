@@ -81,7 +81,7 @@
       mob, crew, crewKey: spec.crew || 'regular', power: spec.power || 'balanced', fprof,
       sub: { propulsion: 1, thrusters: 1, shields: 1, reactor: 1, sensors: 1, command: 1, damage_control: 1 }, zoneHp: {},
       hps: [], order: 'hold_position', target: null, tspec: 'nearest', state: {}, alive: true, status: 'active',
-      lastHit: -99, cloaked: false, ambushUntil: 0, firedUpon: false, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, kills: 0, firstHitSector: null, mass: mob.massKt || 100
+      lastHit: -99, cloaked: false, canCloak: !!((D.ships[gt] || {}).cloak), cloakAt: 0, ambushUntil: 0, firedUpon: false, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, kills: 0, firstHitSector: null, mass: mob.massKt || 100
     };
     if (rig) {
       rig.hp.forEach((h, k) => {
@@ -112,6 +112,7 @@
     for (const sd of scn.sides) {
       const side = { id: sd.side, faction: sd.faction, ai: sd.aiDifficulty || 'normal', formation: FORMS.includes(sd.formation) ? sd.formation : 'line', orders: (sd.orders || []).slice().sort((a, b2) => a.atSec - b2.atSec), oi: 0, morale: D.balance.morale.startMorale || 70, moraleEv: {}, surrendered: false, focus: null, ships: [], flagship: null };
       b.sides[sd.side] = side;
+      side.mods = { dmg: 1, taken: 1, acc: 1, accIn: 1, guided: 1 }; side.tac = null; side.tacHist = []; side.manual = !!opt.turnMode;
       side.site = sd.site || null;   // defending a world, outpost or starbase: the fleet stands by it rather than retreating
       side.luck = opt.noLuck ? 0 : clamp(gauss(b.rnd) * LUCK_SIDE, -LUCK_CAP, LUCK_CAP);
       const list = [], fixed = []; sd.ships.forEach(sp => { for (let i = 0; i < (sp.count || 1); i++) (sp.atKm ? fixed : list).push(sp); });   // atKm: emplaced defences (stations, orbital batteries) sit at set offsets
@@ -122,7 +123,7 @@
       fixed.forEach(sp => { const k = sp.shipId + ':' + sp.gameType, j = fixCount[k] = (fixCount[k] || 0) + 1; const n = sp.count || 1, ring = sp.ringKm || 0, a = 2 * Math.PI * (j - 1) / n; list.push(Object.assign({ _o: [sp.atKm[0] + ring * Math.cos(a), sp.atKm[1], sp.atKm[2] + ring * Math.sin(a)] }, sp)); slots.push(null); });
       list.forEach((sp, i) => {
         const o = sp._o || slots[i], p = add(sd.startKm, add(add(mul(l, o[0]), [0, o[1], 0]), mul(f, o[2])));
-        const s = makeShip(D, b, sp, side, i, p, f); s.slot = o; s.luck = side.luck + (opt.noLuck ? 0 : clamp(gauss(b.rnd) * LUCK_SHIP, -.08, .08)); b.ships.push(s); side.ships.push(s);
+        const s = makeShip(D, b, sp, side, i, p, f); s.slot = o; if (sp.cloaked && s.canCloak && b.env.cloakAllowed !== false) { s.cloaked = true; s.shield = s.shield.map(() => 0); } s.luck = side.luck + (opt.noLuck ? 0 : clamp(gauss(b.rnd) * LUCK_SHIP, -.08, .08)); b.ships.push(s); side.ships.push(s);
       });
       side.flagship = side.ships.slice().sort((x, y) => y.H + y.atk - (x.H + x.atk))[0];
       side.spacing = spacing;
@@ -193,11 +194,11 @@
     if (my > th * 3 && !side.moraleEv.vic && foes.length) { side.moraleEv.vic = 1; side.morale += ev.victory_in_sight; }
     side.morale = clamp(side.morale, 0, 100);
     const st = moraleState(b, side);
-    if (!NEVER_RETREAT[side.faction] && st.willSurrender && side.ai !== 'easy' && my < th * .25 && mine.length <= 2 && foes.length) side.surrendered = true;
+    if (!side.manual && !NEVER_RETREAT[side.faction] && st.willSurrender && side.ai !== 'easy' && my < th * .25 && mine.length <= 2 && foes.length) side.surrendered = true;
     if (side.focus && (!side.focus.alive || side.focus.status !== 'active')) side.focus = null;
     mine.forEach(s => {
       const ret = s.fprof.retreatThreshold || .2;
-      if (!s.isStation && !NEVER_RETREAT[s.fac] && !side.site && s.order !== 'retreat' && ((st.willRetreat && hullFrac(s) < .6) || (side.ai !== 'easy' && hullFrac(s) < ret && foes.length && th > my))) { s.order = 'retreat'; s.state = {}; }
+      if (!side.manual && !s.isStation && !NEVER_RETREAT[s.fac] && !side.site && s.order !== 'retreat' && ((st.willRetreat && hullFrac(s) < .6) || (side.ai !== 'easy' && hullFrac(s) < ret && foes.length && th > my))) { s.order = 'retreat'; s.state = {}; }
     });
   }
   function moraleState(b, side) {
@@ -215,6 +216,9 @@
     } else if (b.rnd() < .05) {   // switch only to a clearly better target (keeps fire concentrated)
       const c = pickTarget(b, s, s.order === 'pursue' ? 'weakest' : s.tspec);
       if (c && c !== s.target && (s.tspec !== 'nearest' || dist(s.pos, c.pos) < dist(s.pos, s.target.pos) * .6)) s.target = c;
+    }
+    if (s.cloaked && s.state.ambushing && s.target && dist(s.pos, s.target.pos) < maxRange(s) * .6) {   // ambush strike: close unseen, decloak at short range
+      s.cloaked = false; s.state.ambushing = false; s.ambushUntil = b.t + 6; event(b, { k: 'decloak', s: s.id });
     }
     if (s.order === 'ambush' && s.target && dist(s.pos, s.target.pos) < maxRange(s) * .85) {
       s.order = 'charge'; s.cloaked = false; s.ambushUntil = b.t + 6; event(b, { k: 'decloak', s: s.id });
@@ -409,6 +413,7 @@
     if (b.t < s.ambushUntil) p *= 1.5;
     if (T.cloaked) p *= .5;
     p *= 1 + (s.luck || 0) * .5;
+    p *= (s.side.mods ? s.side.mods.acc : 1) * (T.side.mods ? T.side.mods.accIn : 1);
     return clamp(p, .02, .98);
   }
   function sectorOf(T, fromPoint) {
@@ -424,6 +429,8 @@
     if (T.firstHitSector == null) T.firstHitSector = SECT[sec];
     T.lastHit = b.t; T.firedUpon = true; if (T.cloaked) { T.cloaked = false; }
     let d = dmg * ((w.vsClass && w.vsClass[T.sizeClass]) || 1);
+    if (s && s.side && s.side.mods) d *= s.side.mods.dmg * (w.delivery === 'guided' ? s.side.mods.guided : 1);
+    if (T.side.mods) d *= T.side.mods.taken;
     const sm = b.env.shieldMult;
     if (sm > 0 && T.shield[sec] > 0) {
       const byp = w.shieldBypass || 0, onShield = d * (1 - byp) * (w.shieldMult || 1);
@@ -469,7 +476,7 @@
   }
 
   function fire(b, s, dt) {
-    if (s.order === 'repair' || s.order === 'hail' || (s.cloaked && s.order === 'ambush')) return;
+    if (s.order === 'repair' || s.order === 'hail' || s.cloaked || (s.cloakAt && b.t < s.cloakAt)) return;   // a cloaked ship must decloak to fire
     const foes = enemiesOf(b, s).filter(o => visible(b, s, o));
     const incoming = b.proj.filter(p => p.alive && p.sideId !== s.sideId && p.w.interceptable !== false && dist(p.pos, s.pos) < 3.5);
     for (const h of s.hps) {
@@ -573,7 +580,9 @@
   /* ---------- special orders, upkeep ---------- */
   function upkeep(b, s, dt) {
     // shields recharge (not while disabled by environment)
-    const rech = b.t - s.lastHit > 3 ? s.rech * powerMult(b, s, 'shields') * s.sub.shields : 0;   // generators recover only after 3 s without a hit
+    if (s.cloakAt && b.t >= s.cloakAt) { s.cloakAt = 0; if (s.alive) { s.cloaked = true; event(b, { k: 'cloak', s: s.id }); } }
+    if (s.cloaked || s.cloakAt) { for (let i = 0; i < 6; i++) s.shield[i] = 0; }   // shields are dropped to cloak
+    const rech = s.cloaked || s.cloakAt ? 0 : b.t - s.lastHit > 3 ? s.rech * powerMult(b, s, 'shields') * s.sub.shields : 0;   // generators recover only after 3 s without a hit
     for (let i = 0; i < 6; i++) s.shield[i] = Math.min(s.maxShield[i], s.shield[i] + s.maxShield[i] * rech * dt);
     // damage control
     const dc = .004 * s.crew.damageControlMult * s.sub.damage_control * (s.order === 'repair' ? 4 : 1) * powerMult(b, s, 'auxiliary');
@@ -588,7 +597,7 @@
       const d = dist(s.pos, T.pos);
       if (s.order === 'ram' && d < s.radius + T.radius * 1.3 && insideHull(T, add(s.pos, mul(s.f, s.radius * .8)), .05)) {
         const e = .5 * Math.min(s.mass, T.mass) / 100;   // scaled collision energy
-        const dmgT = T.H * clamp(e * .4, .15, .9), dmgS = s.H * clamp(e * .3, .1, .8);
+        const dmgT = T.H * clamp(e * .4, .15, .9) * (s.side.mods ? s.side.mods.dmg : 1) * (T.side.mods ? T.side.mods.taken : 1), dmgS = s.H * clamp(e * .3, .1, .8);
         event(b, { k: 'ram', s: s.id, tgt: T.id, at: T.pos.slice() });
         T.struct -= dmgT; s.struct -= dmgS; if (T.struct <= 0) destroy(b, T, s); if (s.struct <= 0) destroy(b, s, T);
         s.order = 'charge';
@@ -662,7 +671,135 @@
     return summary(b);
   }
 
-  const API = { create, step, run, summary, ORDERS, FORMS, SECT, ROUND, hullFrac, maxRange, optRange, version: '1.0' };
+
+  /* ---------- turn-based command: one fleet tactic per turn ----------
+     Tiers: 3 top (big damage, exposed), 2 mid (balanced), 1 low (protective).
+     Classes form a hidden wheel: A assault beats R ranged, R beats M manoeuvre, M beats A; D defensive soaks damage
+     and punishes top-tier attacks. Players are never told the wheel. */
+  const TURN_SEC = 12;
+  const TACTICS = {
+    alpha_strike:   { n: 'Alpha strike',          tier: 3, cls: 'A', order: 'focus_fire', target: 'largest', power: 'max_firepower', dmg: 1.27, taken: 1.2, d: 'Every gun on their biggest ship. Shields are thin while the weapons draw power.' },
+    torpedo_barrage:{ n: 'Torpedo barrage',       tier: 3, cls: 'R', order: 'standoff', target: 'largest', power: 'max_firepower', dmg: 0.92, guided: 1.7, taken: 1.15, needs: 'guided', d: 'Empty the launchers from range. Beams are slow while the tubes reload.' },
+    close_assault:  { n: 'Close assault',         tier: 3, cls: 'A', order: 'charge', target: 'nearest', power: 'max_firepower', form: 'wedge', dmg: 1.22, taken: 1.25, d: 'Drive into point-blank range and break their line.' },
+    flagship_hunt:  { n: 'Flagship hunt',         tier: 3, cls: 'M', order: 'focus_fire', target: 'flagship', power: 'max_mobility', dmg: 1.22, taken: 1.15, d: 'Slip past the escorts and go for the command ship.' },
+    flanking:       { n: 'Flanking attack',       tier: 2, cls: 'M', order: 'flank', target: 'nearest', power: 'balanced', dmg: 1.17, taken: 1.0, d: 'Swing wide and hit their weaker side shields.' },
+    strafing:       { n: 'Strafing run',          tier: 2, cls: 'M', order: 'strafe', target: 'nearest', power: 'max_mobility', dmg: 1.12, taken: .95, d: 'Fast passes that are hard to track.' },
+    pick_off:       { n: 'Pick off the wounded',  tier: 2, cls: 'R', order: 'focus_fire', target: 'weakest', power: 'balanced', dmg: 1.17, taken: 1.0, d: 'Finish damaged ships before they can repair.' },
+    broadside:      { n: 'Broadside line',        tier: 2, cls: 'R', order: 'circle', target: 'nearest', power: 'balanced', form: 'line', dmg: 1.17, taken: 1.0, d: 'Turn side-on and bring every battery to bear.' },
+    hold_fire:      { n: 'Hold and fire',         tier: 1, cls: 'D', order: 'hold_position', target: 'nearest', power: 'defensive', dmg: .8, taken: .75, d: 'Stand firm with shields up and let them come to you.' },
+    standoff:       { n: 'Standoff bombardment',  tier: 1, cls: 'R', order: 'standoff', target: 'nearest', power: 'balanced', dmg: .85, taken: .8, d: 'Keep your distance and wear them down.' },
+    evasive:        { n: 'Evasive fire',          tier: 1, cls: 'D', order: 'evade', target: 'nearest', power: 'max_mobility', dmg: .7, taken: .65, d: 'Weave and dodge, firing when you can.' },
+    screen_damaged: { n: 'Screen the damaged',    tier: 1, cls: 'D', order: 'screen', target: 'nearest', power: 'defensive', dmg: .75, taken: .75, repair: true, d: 'Healthy ships cover the damaged while they repair.' },
+    // cloaking (any fleet with cloak-capable ships)
+    engage_cloak:   { n: 'Engage cloak',          tier: 1, cls: 'D', order: 'hold_position', target: 'nearest', power: 'defensive', dmg: .7, taken: 1.0, needs: 'cloakable', cloak: 'engage', d: 'Cloak-capable ships drop their shields and vanish over the next few seconds. They are exposed until it completes.' },
+    ambush_strike:  { n: 'Ambush strike',         tier: 3, cls: 'M', order: 'charge', target: 'largest', power: 'max_firepower', dmg: 1.22, taken: 1.0, needs: 'cloaked', cloak: 'ambush', d: 'Cloaked ships close unseen and decloak at point-blank range.' },
+    // race tactics
+    shadow_flank:   { n: 'Shadow flank',          tier: 2, cls: 'M', fac: 'spy', order: 'flank', target: 'weakest', power: 'silent_running', dmg: 1.22, acc: 1.1, taken: .95, d: 'Run silent around their flank and strike the weak.' },
+    vanish:         { n: 'Vanish and reposition', tier: 1, cls: 'D', fac: 'spy', order: 'evade', target: 'nearest', power: 'silent_running', dmg: .5, taken: .7, accIn: .7, d: 'Go dark and slip out of their firing solutions.' },
+    boarding:       { n: 'Boarding assault',      tier: 3, cls: 'A', fac: 'atk', order: 'board', target: 'largest', power: 'max_mobility', dmg: 1.02, taken: 1.25, d: 'Close in, batter their shields and send the boarding parties across.' },
+    ramming:        { n: 'Ramming run',           tier: 3, cls: 'A', fac: 'atk', order: 'ram', target: 'largest', power: 'max_mobility', dmg: 0.92, taken: 1.3, d: 'Glory awaits. Use the hull itself as a weapon.' },
+    iron_charge:    { n: 'Iron charge',           tier: 2, cls: 'A', fac: 'atk', order: 'charge', target: 'nearest', power: 'max_firepower', form: 'wedge', dmg: 1.27, taken: 1.1, d: 'A disciplined charge at the nearest enemy.' },
+    lightning_raid: { n: 'Lightning raid',        tier: 3, cls: 'M', fac: 'cr', order: 'strafe', target: 'weakest', power: 'max_mobility', dmg: 1.22, taken: 1.1, d: 'Overwhelming speed: hit, turn and hit again.' },
+    hit_and_run:    { n: 'Hit and run',           tier: 2, cls: 'M', fac: 'cr', order: 'strafe', target: 'nearest', power: 'max_mobility', dmg: 1.17, taken: .9, d: 'Strike and pull back before they respond.' },
+    jamming:        { n: 'Jamming screen',        tier: 1, cls: 'D', fac: 'cr', order: 'evade', target: 'nearest', power: 'defensive', dmg: .8, taken: .85, accIn: .75, d: 'Flood their sensors with false returns.' },
+    coordinated:    { n: 'Coordinated fire',      tier: 3, cls: 'R', fac: 'dip', order: 'focus_fire', target: 'nearest', power: 'max_firepower', dmg: 1.12, acc: 1.25, taken: 1.1, d: 'Sensor-linked volleys from every ship at once.' },
+    harmonics:      { n: 'Shield harmonics',      tier: 1, cls: 'D', fac: 'dip', order: 'hold_position', target: 'nearest', power: 'defensive', dmg: .7, taken: .7, shieldBoost: .3, d: 'Retune the shields: a third of their strength returns at once.' },
+    hail:           { n: 'Hail',                  tier: 1, cls: 'D', fac: 'dip', order: 'hail', target: 'nearest', power: 'defensive', dmg: .9, taken: 1.0, hail: true, d: 'Offer a ceasefire. If they are holding back too, the battle ends.' },
+    bastion_advance:{ n: 'Bastion advance',       tier: 3, cls: 'A', fac: 'ord', order: 'charge', target: 'nearest', power: 'defensive', form: 'line', dmg: 1.17, taken: 1.0, d: 'Advance in an armoured line that refuses to break.' },
+    disciplined:    { n: 'Disciplined broadside', tier: 2, cls: 'R', fac: 'ord', order: 'circle', target: 'largest', power: 'balanced', form: 'line', dmg: 1.22, taken: .95, d: 'Measured, ordered broadsides on their heaviest ship.' },
+    fortress:       { n: 'Fortress line',         tier: 1, cls: 'D', fac: 'ord', order: 'hold_position', target: 'nearest', power: 'defensive', form: 'line', dmg: .8, taken: .6, d: 'Lock shields and armour together. Very hard to break.' },
+    // always available
+    flee:           { n: 'Flee',                  tier: 0, cls: 'F', order: 'retreat', target: 'nearest', power: 'emergency_withdrawal', dmg: .3, taken: 1.0, d: 'Break off and run. Faster ships are more likely to escape.' },
+    surrender:      { n: 'Surrender',             tier: 0, cls: 'S', d: 'Strike your colours. Your remaining ships are captured.' }
+  };
+  const BEATS = { A: 'R', R: 'M', M: 'A' };
+  // CAL: measured mechanical calibration per tactic (multiplies damage) so every order starts even before the design modifiers. Generated by cbuild/calibrate.js.
+  const CAL = {alpha_strike: 0.83, bastion_advance: 1.39, boarding: 1.26, broadside: 1.68, close_assault: 0.73, coordinated: 0.68, disciplined: 1.12, evasive: 0.9, flagship_hunt: 1.35, flanking: 1.5, fortress: 3.5, hail: 1.85, harmonics: 0.72, hit_and_run: 1.38, hold_fire: 1.26, iron_charge: 0.5, jamming: 0.83, lightning_raid: 1.3, pick_off: 1.0, ramming: 0.78, screen_damaged: 1.22, shadow_flank: 2.78, standoff: 1.09, strafing: 1.43, torpedo_barrage: 0.7, vanish: 1.27};
+  for (const k in CAL) if (TACTICS[k]) TACTICS[k].cal = CAL[k];
+  function liveShips(side) { return side.ships.filter(s => s.alive && s.status === 'active'); }
+  function tacticUsable(b, side, id) {
+    const t = TACTICS[id]; if (!t || !t.tier) return false;
+    if (t.fac && t.fac !== side.faction) return false;
+    const L = liveShips(side); if (!L.length) return false;
+    if (t.needs === 'guided' && !L.some(s => s.hps.some(h => h.w.delivery === 'guided'))) return false;
+    if (t.needs === 'cloakable' && (b.env.cloakAllowed === false || !L.some(s => s.canCloak && !s.cloaked && !s.cloakAt))) return false;
+    if (t.needs === 'cloaked' && !L.some(s => s.cloaked)) return false;
+    if (id === 'flagship_hunt') { const foe = b.sides[otherSide(b, side.id)]; if (!foe || !foe.flagship || !foe.flagship.alive) return false; }
+    if (id === 'screen_damaged' && !L.some(s => hullFrac(s) < .6)) return false;
+    return true;
+  }
+  function otherSide(b, id) { return Object.keys(b.sides).find(k => k !== id); }
+  function offerTactics(b, sideId) {   // one random tactic per tier from the generic pool plus this race's own; race and cloak options weigh more
+    const side = b.sides[sideId], out = [];
+    if (!b.trnd) b.trnd = rng((b.seed * 7 + 13) >>> 0);
+    for (const tier of [3, 2, 1]) {
+      const pool = Object.keys(TACTICS).filter(id => TACTICS[id].tier === tier && tacticUsable(b, side, id));
+      if (!pool.length) continue;
+      const w = pool.map(id => TACTICS[id].fac ? 1.6 : TACTICS[id].cloak ? 2 : 1), tot = w.reduce((a, x) => a + x, 0);
+      let r = b.trnd() * tot, k = 0; while (k < pool.length - 1 && (r -= w[k]) > 0) k++;
+      out.push(pool[k]);
+    }
+    return out;
+  }
+  function setTactic(b, sideId, id) {
+    const side = b.sides[sideId], t = TACTICS[id]; if (!t) return;
+    side.tac = id; side.tacHist.push(id); b.stats.ordersUsed['tactic:' + id] = (b.stats.ordersUsed['tactic:' + id] || 0) + 1;
+    if (id === 'surrender') { side.surrendered = true; return; }
+    if (id === 'flee') side.fleeing = true;
+    side.focus = null;
+    if (t.form) side.formation = t.form;
+    for (const s of liveShips(side)) {
+      let ord = t.order;
+      if (t.cloak === 'engage' && s.canCloak && !s.cloaked) { s.cloakAt = b.t + 4; s.shield = s.shield.map(() => 0); event(b, { k: 'cloaking', s: s.id }); }
+      else if (s.cloaked && (t.cloak === 'ambush' || (s.state && s.state.ambushing))) { ord = 'charge'; s._amb = true; }   // an ambush in progress carries on until it strikes
+      else if (s.cloaked && id !== 'flee') ord = 'hold_position';   // cloaked ships stay hidden and wait for an ambush order
+      if (t.repair && hullFrac(s) < .6) ord = 'repair';
+      if (t.shieldBoost) for (let i = 0; i < 6; i++) s.shield[i] = Math.min(s.maxShield[i], s.shield[i] + s.maxShield[i] * t.shieldBoost);
+      s.order = ord; s.tspec = t.target || 'nearest'; s.target = null; s.state = { engaged: true, ambushing: !!s._amb }; s._amb = false; s.power = t.power || 'balanced';
+    }
+  }
+  function resolveTurn(b) {   // call once both sides have set a tactic: works out this turn's modifiers from the hidden wheel
+    const ids = Object.keys(b.sides);
+    for (const id of ids) {
+      const me = b.sides[id], op = b.sides[otherSide(b, id)], t = TACTICS[me.tac] || {}, o = TACTICS[op && op.tac] || {};
+      const m = { dmg: (t.dmg || 1) * (t.cal || 1), taken: t.taken || 1, acc: t.acc || 1, accIn: t.accIn || 1, guided: t.guided || 1 };
+      const still = x => x.order === 'hold_position' || x.order === 'hail';
+      if (still(t) && !still(o) && o.cls !== 'F') m.dmg *= .6;   // calibration: a fleet sitting still keeps every gun on an approaching enemy; this offsets the engine's arc advantage (see report)
+      if (BEATS[t.cls] === o.cls) m.dmg *= 1.25;              // our approach catches theirs out
+      if (BEATS[o.cls] === t.cls) m.dmg *= .85;               // theirs catches ours out
+      if (o.cls === 'D' && t.tier === 3) { m.dmg *= .9; m.taken *= 1.15; }   // an all-out attack into a prepared defence
+      const TB = { 3: 2, 2: 1, 1: 3 };   // tier wheel: top overpowers mid, mid wears down low, low weathers top
+      if (TB[t.tier] === o.tier) m.dmg *= 1.1; else if (TB[o.tier] === t.tier) m.dmg *= .95;
+      if (t.cls === 'F' && o.tier === 3 && o.cls !== 'R') m.taken *= 1.1;
+      m.dmg *= 1 + clamp(gauss(b.trnd || b.rnd) * .05, -.12, .12);   // fortunes of the turn
+      me.mods = m;
+    }
+    const [a, c] = ids.map(i => b.sides[i]);
+    if (a && c) {
+      const tA = TACTICS[a.tac] || {}, tC = TACTICS[c.tac] || {};
+      const accept = (h, other) => h.hail && (other.hail || other.tier === 1);
+      if (accept(tA, tC) || accept(tC, tA)) { b.over = true; b.winner = 'draw'; b.reason = 'ceasefire agreed'; }
+    }
+    const dealt = b.ships.reduce((x, sh) => x + sh.dmgDealt, 0);
+    b.quietTurns = b.turn && dealt - (b.lastDealt || 0) < .01 ? (b.quietTurns || 0) + 1 : 0; b.lastDealt = dealt;
+    if (b.quietTurns >= 3 && !b.over) { b.over = true; b.winner = 'draw'; b.reason = 'both fleets disengaged'; }
+    b.turn = (b.turn || 0) + 1; b.turnEnds = b.t + TURN_SEC;
+  }
+  function aiTactic(b, sideId, offered) {   // a commander's choice: weighed by the odds, and sometimes reading the enemy's habits
+    const side = b.sides[sideId], foe = b.sides[otherSide(b, sideId)];
+    const my = liveShips(side).reduce((a, s) => a + strength(s), 0), th = foe ? liveShips(foe).reduce((a, s) => a + strength(s), 0) : 0;
+    const r = my / Math.max(1e-6, th), never = NEVER_RETREAT[side.faction], R = b.trnd || b.rnd;
+    if (!never && r < .2 && R() < .6) return 'flee';
+    if (!never && r < .1 && R() < .3) return 'surrender';
+    const last = foe && foe.tacHist[foe.tacHist.length - 1], lc = last && TACTICS[last].cls;
+    if (lc && R() < .35) { const c = offered.find(id => BEATS[TACTICS[id].cls] === lc); if (c) return c; }   // expects them to repeat themselves
+    const sat = last && ['hold_position', 'hail'].includes(TACTICS[last].order);
+    const w = offered.map(id => { const t = TACTICS[id]; if (sat && ['hold_position', 'hail', 'standoff', 'screen'].includes(t.order)) return .15; return t.tier === 3 ? (r > 1.2 ? 3 : 1.4) : t.tier === 2 ? 2 : (r < .8 ? 2.6 : 1); });
+    let x = R() * w.reduce((a, v) => a + v, 0), k = 0; while (k < offered.length - 1 && (x -= w[k]) > 0) k++;
+    return offered[k];
+  }
+
+  const API = { create, step, run, summary, TACTICS, TURN_SEC, offerTactics, setTactic, resolveTurn, aiTactic, tacticUsable, ORDERS, FORMS, SECT, ROUND, hullFrac, maxRange, optRange, version: '1.0' };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.SFCE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
