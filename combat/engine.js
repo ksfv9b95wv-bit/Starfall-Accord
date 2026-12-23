@@ -48,7 +48,7 @@
   }
   function shipStats(D, gt, fac, research, rigId) {
     let base = D.ships[gt];
-    if (!base && D.stations[gt] != null) base = { atk: Math.round(D.stations[gt] * .4), hp: D.stations[gt], spd: -9, rng: 0 };
+    if (!base && D.stations[gt] != null) base = { atk: Math.round(D.stations[gt] * ((D.stationRules && D.stationRules.attackRatio) || .4)), hp: D.stations[gt], spd: 0, rng: 0 };   // game base strength 30/51/80/136, attack ratio provisional
     if (!base && D.proposals[rigId]) base = D.proposals[rigId];
     if (!base) base = { atk: 5, hp: 10, spd: 0, rng: 0 };
     const w = (research && research.weap) || 1, c = (research && research.cons) || 1;
@@ -65,7 +65,7 @@
     const fprof = D.balance.factions.factions[fac] || D.balance.factions.factions.minor || {};
     const H = st.hp, hull0 = clamp(spec.hull == null ? 1 : spec.hull, .05, 1);
     const shieldMult = 1 + (fprof.shieldPowerBonus || 0);
-    const S = H * def.shieldShareOfHull * shieldMult, Ar = H * def.armourShareOfHull * (1 - def.armourReduction), Str = H - H * def.shieldShareOfHull - H * def.armourShareOfHull;
+    const S = H * def.shieldShareOfHull * shieldMult, Ar = H * def.armourShareOfHull * (1 - def.armourReduction), Str = H - H * def.shieldShareOfHull - H * def.armourShareOfHull;   // armour stores (1-r) of its share and takes (1-r) of incoming damage, so it soaks exactly its share of hull
     const dist6 = rig ? rig.dist : [1 / 6, 1 / 6, 1 / 6, 1 / 6, 1 / 6, 1 / 6];
     const dmax = Math.max(...dist6), scap = dist6.map(d => S * d / dmax);   // strongest sector holds the full shield share, so one direction costs shield + armour + structure = hull
     const u = [0, 1, 0], f = norm(fwd), l = norm(cross(u, f));
@@ -73,7 +73,7 @@
       id: side.id + ':' + idx, sideId: side.id, side, idx, gt, rigId: spec.shipId, rig, fac, name: rig ? rig.d : gt,
       pos: pos.slice(), vel: [0, 0, 0], f, u: cross(f, l), l, bank: 0,
       radius: rig ? Math.max(rig.dim[0], rig.dim[2]) * .5 : .2, sizeClass: mob.sizeClass || sizeClassOf(D, gt),
-      atk: st.atk, H, maxShield: scap.slice(), shield: scap.map(x => x * hull0), rech: def.shieldRechargePerSec, armourMax: Ar, armour: Ar * hull0, structMax: Str, struct: Str * hull0,
+      armRed: def.armourReduction || 0, isStation: !mob.maxSpeedKmS, atk: st.atk, H, maxShield: scap.slice(), shield: scap.map(x => x * hull0), rech: def.shieldRechargePerSec, armourMax: Ar, armour: Ar * hull0, structMax: Str, struct: Str * hull0,
       mob, crew, crewKey: spec.crew || 'regular', power: spec.power || 'balanced', fprof,
       sub: { propulsion: 1, thrusters: 1, shields: 1, reactor: 1, sensors: 1, command: 1, damage_control: 1 }, zoneHp: {},
       hps: [], order: 'hold_position', target: null, tspec: 'nearest', state: {}, alive: true, status: 'active',
@@ -89,7 +89,8 @@
     } else {
       s.hps.push({ k: 0, bat: 0, w: D.weapons.phase_beam, wid: 'phase_beam', cat: 'energy_beam', pos: [0, 0, 0], f: [0, 0, 1], r: [-1, 0, 0], u: [0, 1, 0], yaw: [-Math.PI, Math.PI], pitch: [-1.5, 1.5], track: 60, zone: '', dps: st.atk / ROUND, cd: 0, tgt: null, inArcTime: 0, totalTime: 0 });
     }
-    { let fw = 0, tot = 0; for (const h of s.hps) { if (h.cat === 'point_defence') continue; tot += h.dps; const fwd = dot(h.f, [0, 0, 1]) > .5 && h.yaw[0] <= .1 && h.yaw[1] >= -.1; if (fwd) fw += h.dps; } s.fwdShare = tot ? fw / tot : .5; }
+    { let fw = 0, tot = 0; for (const h of s.hps) { if (h.cat === 'point_defence') continue; tot += h.dps; const fwd = dot(h.f, [0, 0, 1]) > .5 && h.yaw[0] <= .1 && h.yaw[1] >= -.1; if (fwd) fw += h.dps; } s.fwdShare = tot ? fw / tot : .5;
+      let ah = Math.PI; for (const h of s.hps) if (h.cat !== 'point_defence' && dot(h.f, [0, 0, 1]) > .5) ah = Math.min(ah, Math.min(-h.yaw[0], h.yaw[1])); s.arcHalf = Math.max(.1, ah); }
     return s;
   }
 
@@ -103,7 +104,7 @@
     D = D || root.SFC;
     const seed = opt.seed == null ? 1 : opt.seed;
     const env = D.balance.environments.environments[scn.environment] || D.balance.environments.environments.deep_space;
-    const b = { t: 0, D, scn, env, envId: scn.environment || 'deep_space', research: scn.researchLevels || {}, rnd: rng(seed), seed, ships: [], proj: [], obstacles: [], ev: [], evKeep: !!opt.events, sides: {}, over: false, winner: null, reason: '', limit: scn.timeLimitSec || 600, stats: { shots: 0, hits: 0, blocked: 0, intercepted: 0, outOfArc: 0, subsysHits: 0, envDamage: 0, sectorHits: [0, 0, 0, 0, 0, 0], ordersUsed: {} }, nid: 0 };
+    const b = { t: 0, D, scn, env, envId: scn.environment || 'deep_space', research: scn.researchLevels || {}, rnd: rng(seed), seed, ships: [], proj: [], obstacles: [], ev: [], evKeep: !!opt.events, sides: {}, over: false, winner: null, reason: '', limit: scn.timeLimitSec || 600, stats: { shots: 0, hits: 0, blocked: 0, intercepted: 0, outOfArc: 0, illegalArcShots: 0, subsysHits: 0, envDamage: 0, shieldAbsorbed: 0, gravityInward: 0, hazardLosses: 0, craftLaunched: 0, verticalTime: 0, sectorHits: [0, 0, 0, 0, 0, 0], ordersUsed: {}, powerUsed: {} }, nid: 0 };
     for (const sd of scn.sides) {
       const side = { id: sd.side, faction: sd.faction, ai: sd.aiDifficulty || 'normal', formation: FORMS.includes(sd.formation) ? sd.formation : 'line', orders: (sd.orders || []).slice().sort((a, b2) => a.atSec - b2.atSec), oi: 0, morale: D.balance.morale.startMorale || 70, moraleEv: {}, surrendered: false, focus: null, ships: [], flagship: null };
       b.sides[sd.side] = side;
@@ -151,7 +152,7 @@
     if (typeof spec === 'string' && spec.indexOf(':') > 0) {
       const [sid, k] = spec.split(':'); const t = b.sides[sid] && b.sides[sid].ships[+k]; if (t && t.alive && t.status === 'active') return t;
     }
-    if (spec === 'weakest') return E.sort((a, c) => (a.struct + a.armour) - (c.struct + c.armour))[0];
+    if (spec === 'weakest') return E.sort((a, c) => ((a.struct + a.armour) / a.H - (c.struct + c.armour) / c.H) || (dist(s.pos, a.pos) - dist(s.pos, c.pos)))[0];   // ties go to the nearest
     if (spec === 'largest') return E.sort((a, c) => c.H - a.H)[0];
     if (spec === 'flagship') { const fl = E.find(o => o.side.flagship === o); if (fl) return fl; }
     return E.sort((a, c) => dist(s.pos, a.pos) - dist(s.pos, c.pos))[0];
@@ -188,7 +189,7 @@
     if (side.focus && (!side.focus.alive || side.focus.status !== 'active')) side.focus = null;
     mine.forEach(s => {
       const ret = s.fprof.retreatThreshold || .2;
-      if (s.order !== 'retreat' && ((st.willRetreat && hullFrac(s) < .6) || (side.ai !== 'easy' && hullFrac(s) < ret && foes.length && th > my))) { s.order = 'retreat'; s.state = {}; }
+      if (!s.isStation && s.order !== 'retreat' && ((st.willRetreat && hullFrac(s) < .6) || (side.ai !== 'easy' && hullFrac(s) < ret && foes.length && th > my))) { s.order = 'retreat'; s.state = {}; }
     });
   }
   function moraleState(b, side) {
@@ -201,8 +202,11 @@
     if (['focus_fire', 'assault'].includes(s.order)) {
       if (!side.focus) side.focus = pickTarget(b, s, s.order === 'assault' ? 'largest' : s.tspec);
       s.target = side.focus;
-    } else if (!s.target || !s.target.alive || s.target.status !== 'active' || !visible(b, s, s.target) || b.rnd() < .05) {
+    } else if (!s.target || !s.target.alive || s.target.status !== 'active' || !visible(b, s, s.target)) {
       s.target = pickTarget(b, s, s.order === 'pursue' ? 'weakest' : s.tspec);
+    } else if (b.rnd() < .05) {   // switch only to a clearly better target (keeps fire concentrated)
+      const c = pickTarget(b, s, s.order === 'pursue' ? 'weakest' : s.tspec);
+      if (c && c !== s.target && (s.tspec !== 'nearest' || dist(s.pos, c.pos) < dist(s.pos, s.target.pos) * .6)) s.target = c;
     }
     if (s.order === 'ambush' && s.target && dist(s.pos, s.target.pos) < maxRange(s) * .85) {
       s.order = 'charge'; s.cloaked = false; s.ambushUntil = b.t + 6; event(b, { k: 'decloak', s: s.id });
@@ -251,16 +255,21 @@
       }
       default: break;
     }
-    if (!T) return { dir: s.f, spd: .3 };
+    if (!T) {   // nothing on sensors: close on the enemy fleet's last known centre instead of drifting
+      const foes = b.ships.filter(o => o.alive && o.status === 'active' && o.sideId !== s.sideId);
+      if (!foes.length || ['hold_position', 'ambush', 'repair', 'hail'].includes(s.order)) return { dir: s.f, spd: 0 };
+      const c = mul(foes.reduce((a, o) => add(a, o.pos), [0, 0, 0]), 1 / foes.length);
+      return { dir: norm(sub(c, s.pos)), spd: .8 };
+    }
     const n = norm(toT);
     const t0 = norm(cross([0, 1, 0], n));
     if (s.state.osign == null) {   // orbit outwards from our own fleet's centre (mirror-symmetric for both sides)
       const fr = side.ships.filter(o => o.alive), c = mul(fr.reduce((a, o) => add(a, o.pos), [0, 0, 0]), 1 / Math.max(1, fr.length));
-      const k = dot(t0, sub(s.pos, c)); s.state.osign = Math.abs(k) > .05 ? Math.sign(k) : (s.idx % 2 ? 1 : -1) * (s.sideId === 'A' ? 1 : -1);
+      const k = dot(t0, sub(s.pos, c)); s.state.osign = Math.abs(k) > .05 ? Math.sign(k) : (s.idx % 2 ? 1 : -1);   // t0 already turns with the fleet, so no side factor (keeps mirrored battles symmetric)
     }
     const tang = mul(t0, s.state.osign);
     switch (s.order) {
-      case 'circle': { const radial = (dT - opt) / Math.max(1, opt); dir = norm(add(mul(tang, 1), mul(n, clamp(radial * 2, -1, 1)))); spd = 1; break; }
+      case 'circle': { const radial = (dT - opt) / Math.max(1, opt); dir = norm(add(add(mul(tang, 1), mul(n, clamp(radial * 2, -1, 1))), [0, Math.sin(b.t * .25 + s.idx * 2.1) * .45, 0])); spd = 1; break; }
       case 'strafe': {
         if (!s.state.pass) s.state.pass = 1;
         if (s.state.pass === 1) { dir = norm(add(n, mul(tang, .9 / Math.max(.5, dT)))); if (dT < 1.2) s.state.pass = 2; }
@@ -269,13 +278,13 @@
       }
       case 'evade': {   // weave across the line of fire while keeping guns roughly bearing
         const radial = clamp((dT - opt * 1.1) / Math.max(1, opt) * 2, -1, 1), w = Math.sin(b.t * .9 + s.idx * 1.7);
-        const bear = s.fwdShare > .5 ? .55 : 1.2;
-        dir = norm(add(add(mul(n, Math.cos(w * bear)), mul(tang, Math.sin(w * bear))), [0, Math.cos(b.t * .7 + s.idx) * .25, 0]));
+        const bear = s.fwdShare > .5 ? Math.max(.12, s.arcHalf * .7) : 1.2;   // forward-armed ships weave inside their own firing arcs
+        dir = norm(add(add(mul(n, Math.cos(w * bear)), mul(tang, Math.sin(w * bear))), [0, Math.cos(b.t * .7 + s.idx) * (s.fwdShare > .5 ? .05 : .25), 0]));
         if (radial < 0 && s.fwdShare > .5) return { dir, spd: -.45, rev: true };   // too close: back off with guns bearing
         spd = radial < 0 ? -.2 : .9; if (radial < 0) return { dir: norm(add(mul(n, -1), mul(tang, Math.sin(w)))), spd: .9 }; break; }
       case 'flank': {
         const side_ = s.idx % 2 ? 1 : -1;
-        const goal = add(T.pos, add(mul(T.f, -opt * .75), mul(T.l, side_ * opt * .6)));
+        const goal = add(add(T.pos, add(mul(T.f, -opt * .75), mul(T.l, side_ * opt * .6))), [0, ((s.idx % 3) - 1) * opt * .4, 0]);   // flank from above, level or below
         const d = sub(goal, s.pos);
         if (len(d) > 1 && !s.state.flanked) { dir = norm(add(norm(d), mul(n, dT < opt * .7 ? -.6 : 0))); spd = 1; }
         else { s.state.flanked = true; const radial = (dT - opt) / Math.max(1, opt); dir = norm(add(mul(tang, side_ * .8), mul(n, clamp(radial * 2, -1, 1)))); spd = .8; }
@@ -290,9 +299,11 @@
       }
       case 'ram': dir = n; spd = 1; break;
       case 'board': dir = n; spd = dT > .5 ? 1 : .2; break;
-      default: {   // charge, assault, pursue, focus_fire
+      default: {   // charge, assault, pursue, focus_fire (ships stack at different heights so dorsal and ventral mounts engage)
+        let n2 = null;
         const close = s.order === 'pursue' ? opt * .4 : opt * .55;
-        if (dT > close) { dir = n; const stopD = Math.pow(len(s.vel), 2) / (2 * Math.max(.02, s.mob.accelKmS2 || .1)); spd = dT - close < stopD * 1.3 ? clamp((dT - close) / Math.max(.3, stopD * 1.3), .25, 1) : 1; }
+        const alt = ((s.idx % 3) - 1) * Math.min(1.2, opt * .25); if (dT > close * 1.5 && alt) { const goal = add(T.pos, [0, alt, 0]); n2 = norm(sub(goal, s.pos)); }
+        if (dT > close) { dir = n2 || n; const stopD = Math.pow(len(s.vel), 2) / (2 * Math.max(.02, s.mob.accelKmS2 || .1)); spd = dT - close < stopD * 1.3 ? clamp((dT - close) / Math.max(.3, stopD * 1.3), .25, 1) : 1; }
         else if (s.fwdShare > .5) { dir = norm(add(n, mul(tang, .25))); spd = .35; }   // forward-firing ships keep their bows on target
         else { dir = norm(add(mul(n, .2), tang)); spd = .6; }   // broadside ships present their side
       }
@@ -308,6 +319,12 @@
     for (const o of b.ships) if (o !== s && o.alive && o.status === 'active') { const d = sub(s.pos, o.pos), l = len(d), r = (s.radius + o.radius) * 2.2 + .25; if (l < r && l > 1e-6) sep = add(sep, mul(d, (r - l) / (r * l))); }
     for (const o of b.obstacles) { const d = sub(s.pos, o.pos), l = len(d), r = o.r + s.radius + .3; if (l < r * 1.6 && l > 1e-6) sep = add(sep, mul(d, (r * 1.6 - l) / (r * l) * 2)); }
     let dir = len(sep) > 1e-6 ? norm(add(want.dir, mul(sep, 1.5))) : want.dir;
+    const grav = b.env.gravity;
+    if (grav) {   // steer away from the hazard when close
+      const c = grav.centreKm || [0, 0, 0], r = dist(s.pos, c), keep = Math.max(6, (grav.eventHorizonKm || 1) * 6);
+      if (r < keep) dir = norm(add(dir, mul(norm(sub(s.pos, c)), (keep - r) / keep * 2.5)));
+    }
+    if (Math.abs(dir[1]) > .7) dir = norm([dir[0], Math.sign(dir[1]) * .7, dir[2]]);
     const turn = (s.mob.turnDegS || 10) * Math.PI / 180 * (.4 + .6 * s.sub.thrusters) * s.crew.turnMult * dt;
     const nf = rotateTowards(s.f, dir, turn);
     // bank into turns (visual), keep up roughly world-up
@@ -318,8 +335,38 @@
     const target = want.rev ? mul(want.dir, want.spd * vmax) : mul(s.f, clamp(want.spd, 0, 1.1) * vmax);
     const dv = sub(target, s.vel), dvl = len(dv), acc = (s.mob.accelKmS2 || .1) * (.25 + .75 * s.sub.propulsion) * dt;
     s.vel = dvl > acc ? add(s.vel, mul(dv, acc / dvl)) : target;
+    if (grav) {   // clamped inverse-square pull, integrated into velocity (ChatGPT patch v2, B3)
+      const c = grav.centreKm || [0, 0, 0], r = dist(s.pos, c), rs = Math.max(r, grav.softeningRadiusKm || 2);
+      const a = Math.min(grav.maxAccelerationKmS2 || .2, (grav.accelerationAtReferenceKmS2 || .02) * Math.pow(grav.referenceRadiusKm || 10, 2) / (rs * rs));
+      s.vel = add(s.vel, mul(norm(sub(c, s.pos)), a * dt)); b.stats.gravityInward += a * dt;
+    }
     s.pos = add(s.pos, mul(s.vel, dt));
-    if (b.envId === 'black_hole') s.pos = add(s.pos, mul(norm(sub([0, 0, 0], s.pos)), .02 * dt));   // gentle pull to the field's centre
+    if (Math.abs(s.f[1]) > .25) b.stats.verticalTime += dt;
+    if (grav && dist(s.pos, grav.centreKm || [0, 0, 0]) < (grav.eventHorizonKm || 1)) { b.stats.hazardLosses++; event(b, { k: 'hazard', s: s.id, at: s.pos.slice() }); destroy(b, s, null); s.status = 'destroyed'; }
+  }
+
+  /* ---------- compound collision (rig hull boxes) ---------- */
+  function qinv(q, v) {   // rotate v by the conjugate of unit quaternion q [x,y,z,w]
+    const x = -q[0], y = -q[1], z = -q[2], w = q[3];
+    const ix = w * v[0] + y * v[2] - z * v[1], iy = w * v[1] + z * v[0] - x * v[2], iz = w * v[2] + x * v[1] - y * v[0], iw = -x * v[0] - y * v[1] - z * v[2];
+    return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x];
+  }
+  function insideHull(T, p, margin) {
+    const d = sub(p, T.pos);
+    if (len(d) > T.radius * 1.3 + margin) return false;
+    const boxes = T.rig && T.rig.col; if (!boxes || !boxes.length) return len(d) < T.radius + margin;
+    const lp = [dot(d, T.l), dot(d, T.u), dot(d, T.f)];
+    for (const bx of boxes) {
+      const q = qinv(bx[2], sub(lp, bx[0]));
+      if (Math.abs(q[0]) <= bx[1][0] + margin && Math.abs(q[1]) <= bx[1][1] + margin && Math.abs(q[2]) <= bx[1][2] + margin) return true;
+    }
+    return false;
+  }
+  function surfacePoint(T, from) {   // where a shot from 'from' meets the hull boxes (binary search along the line to the centre)
+    const dir = norm(sub(from, T.pos)); let lo = 0, hi = T.radius * 1.3 + .05;
+    if (!T.rig || !T.rig.col || !T.rig.col.length) return add(T.pos, mul(dir, T.radius * .6));
+    for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (insideHull(T, add(T.pos, mul(dir, m)), 0)) lo = m; else hi = m; }
+    return add(T.pos, mul(dir, lo));
   }
 
   /* ---------- weapons ---------- */
@@ -372,12 +419,12 @@
     if (sm > 0 && T.shield[sec] > 0) {
       const byp = w.shieldBypass || 0, onShield = d * (1 - byp) * (w.shieldMult || 1);
       const absorbed = Math.min(T.shield[sec], onShield);
-      T.shield[sec] -= absorbed;
+      T.shield[sec] -= absorbed; b.stats.shieldAbsorbed += absorbed;
       d = d * byp + (onShield - absorbed) / Math.max(.05, (w.shieldMult || 1));
       if (T.shield[sec] <= 0 && !T.side.moraleEv['sd' + T.id]) { T.side.moraleEv['sd' + T.id] = 1; T.side.morale += b.D.balance.morale.events.shields_down / Math.max(1, T.side.ships.length); event(b, { k: 'shieldDown', s: T.id, sec }); }
       event(b, { k: 'shieldHit', s: T.id, sec, at: fromPoint });
     }
-    if (d > 0 && T.armour > 0) { const a = Math.min(T.armour, d * (w.armourMult || 1)); T.armour -= a; d -= a / Math.max(.05, (w.armourMult || 1)); }
+    if (d > 0 && T.armour > 0) { const k = Math.max(.05, (w.armourMult || 1) * (1 - T.armRed)); const a = Math.min(T.armour, d * k); T.armour -= a; d -= a / k; }
     if (d > 0) {
       const hd = d * (w.hullMult || 1);
       T.struct -= hd;
@@ -430,7 +477,7 @@
       }
       if (!P) {
         const pref = s.target && s.target.alive ? [s.target].concat(foes) : foes;
-        for (const o of pref) { const d = dist(hpWorld(s, h), o.pos); if (d <= r1 + o.radius && d >= r0 * .5 && inArc(s, h, o.pos)) { T = o; break; } }
+        if (h.dps > 0) for (const o of pref) { const d = dist(hpWorld(s, h), o.pos); if (d <= r1 + o.radius && d >= r0 * .5 && inArc(s, h, o.pos)) { T = o; break; } }   // zero-damage point defence never wastes time on ships
       }
       if (T || P) h.inArcTime += dt; else if (s.target && dist(s.pos, s.target.pos) < r1) b.stats.outOfArc += dt;
       if (h.cd > 0 || (!T && !P)) continue;
@@ -445,6 +492,15 @@
         continue;
       }
       const d = dist(from, T.pos);
+      if (h.w.delivery === 'craft' && s.rig && s.rig.bays.length) {   // strike craft leave from the launch bays, not the hardpoint
+        for (let i = 0; i < (h.w.burst || 1); i++) {
+          const bay = s.rig.bays[(s.state.bay = ((s.state.bay || 0) + 1) % s.rig.bays.length)], pos = toWorld(s, bay);
+          const p = { id: 'p' + (b.nid++), sideId: s.sideId, src: s, w: h.w, wid: h.wid, pos, vel: mul(s.f, .4), tgt: T, dmg: shotDmg, alive: true, born: b.t, life: 60, hc: hitChance(b, s, h, T, d, tier), craft: true, passes: 3, phase: 'in' };
+          b.proj.push(p); b.stats.shots++; b.stats.craftLaunched++; s.shots++;
+          event(b, { k: 'launch', s: s.id, p: p.id, w: h.wid, craft: 1 });
+        }
+        continue;
+      }
       if (['guided', 'mine', 'craft'].includes(h.w.delivery)) {
         for (let i = 0; i < (h.w.burst || 1); i++) {
           const p = { id: 'p' + (b.nid++), sideId: s.sideId, src: s, w: h.w, wid: h.wid, pos: from.slice(), vel: mul(s.f, Math.max(.3, (h.w.projectileSpeedKmS || 1) * .5)), tgt: T, dmg: shotDmg, alive: true, born: b.t, life: (r1 * 1.6) / Math.max(.2, h.w.projectileSpeedKmS || 1) + 4, hc: hitChance(b, s, h, T, d, tier), mine: h.w.delivery === 'mine' };
@@ -459,9 +515,10 @@
         b.stats.shots++; s.shots++;
         if (ob) { b.stats.blocked++; event(b, { k: 'shot', s: s.id, hp: h.k, w: h.wid, from, to: ob.pos.slice(), hit: false, blocked: ob.id }); continue; }
         const hit = b.rnd() < hitChance(b, s, h, T, d, tier);
-        const to = hit ? add(T.pos, mul(norm(sub(from, T.pos)), T.radius * .6)) : add(T.pos, [(b.rnd() - .5) * T.radius * 4, (b.rnd() - .5) * T.radius * 3, (b.rnd() - .5) * T.radius * 4]);
+        const to = hit ? surfacePoint(T, from) : add(T.pos, [(b.rnd() - .5) * T.radius * 4, (b.rnd() - .5) * T.radius * 3, (b.rnd() - .5) * T.radius * 4]);
         event(b, { k: 'shot', s: s.id, hp: h.k, w: h.wid, from, to, hit, tgt: T.id, travel: h.w.projectileSpeedKmS ? d / h.w.projectileSpeedKmS : 0 });
         if (hit) { b.stats.hits++; s.hits++; applyDamage(b, s, T, shotDmg, h.w, from); if (!T.alive) break; }
+        if (!inArc(s, h, T.pos)) b.stats.illegalArcShots++;   // independent re-check at the moment of firing
       }
     }
   }
@@ -481,7 +538,8 @@
       p.pos = add(p.pos, mul(p.vel, dt));
       const ob = blocked(b, p.pos, add(p.pos, mul(p.vel, dt)));
       if (ob) { p.alive = false; b.stats.blocked++; event(b, { k: 'impact', p: p.id, at: p.pos.slice(), w: p.wid, blocked: ob.id }); continue; }
-      if (dist(p.pos, T.pos) < T.radius + .15) {
+      if (p.craft) { stepCraft(b, p, T, dt); continue; }
+      if (insideHull(T, p.pos, .06)) {
         p.alive = false;
         const hit = b.rnd() < Math.max(.35, p.hc);
         event(b, { k: 'impact', p: p.id, at: p.pos.slice(), w: p.wid, hit, tgt: T.id });
@@ -489,6 +547,18 @@
       }
     }
     if (b.proj.length > 400 || (b.nid % 50 === 0)) b.proj = b.proj.filter(p => p.alive);
+  }
+
+  function stepCraft(b, p, T, dt) {   // a wing makes up to three attack runs, each worth a third of its payload
+    const sp = p.w.projectileSpeedKmS || .8, toT = sub(T.pos, p.pos), d = len(toT);
+    let want = p.phase === 'in' ? mul(norm(toT), sp) : mul(norm(sub(p.pos, T.pos)), sp);
+    p.vel = add(p.vel, mul(sub(want, p.vel), Math.min(1, dt * 3))); p.pos = add(p.pos, mul(p.vel, dt));
+    if (p.phase === 'in' && d < T.radius + .35) {
+      const hit = b.rnd() < Math.max(.3, p.hc);
+      event(b, { k: 'impact', p: p.id, at: p.pos.slice(), w: p.wid, hit, tgt: T.id, craft: 1 });
+      if (hit) { b.stats.hits++; p.src.hits++; applyDamage(b, p.src, T, p.dmg / 3, p.w, sub(p.pos, mul(norm(p.vel), .4))); }
+      p.passes--; p.phase = 'out'; if (p.passes <= 0) p.alive = false;
+    } else if (p.phase === 'out' && d > 2.2) p.phase = 'in';
   }
 
   /* ---------- special orders, upkeep ---------- */
@@ -507,7 +577,7 @@
     const T = s.target;
     if (T && T.alive && T.status === 'active') {
       const d = dist(s.pos, T.pos);
-      if (s.order === 'ram' && d < s.radius + T.radius) {
+      if (s.order === 'ram' && d < s.radius + T.radius * 1.3 && insideHull(T, add(s.pos, mul(s.f, s.radius * .8)), .05)) {
         const e = .5 * Math.min(s.mass, T.mass) / 100;   // scaled collision energy
         const dmgT = T.H * clamp(e * .4, .15, .9), dmgS = s.H * clamp(e * .3, .1, .8);
         event(b, { k: 'ram', s: s.id, tgt: T.id, at: T.pos.slice() });
@@ -557,7 +627,7 @@
     for (let i = ord.length - 1; i > 0; i--) { const j = Math.floor(b.rnd() * (i + 1)); const t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
     for (const s of ord) if (s.alive && s.status === 'active') fire(b, s, dt);
     stepProjectiles(b, dt);
-    for (const s of b.ships) if (s.alive && s.status === 'active') upkeep(b, s, dt);
+    for (const s of b.ships) if (s.alive && s.status === 'active') { upkeep(b, s, dt); b.stats.powerUsed[s.power] = (b.stats.powerUsed[s.power] || 0) + dt; }
     b.t += dt;
     checkEnd(b);
   }
