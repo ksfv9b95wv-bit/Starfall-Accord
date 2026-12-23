@@ -349,7 +349,7 @@ html.pc .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size
 #bvSel{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 112px);display:none;background:#0a1020d9;border:1px solid #ffffff22;border-radius:14px;padding:8px 12px;font-size:13px;pointer-events:auto}
 .bvBars{display:flex;flex-direction:column;gap:2px;margin-top:4px;color:#b8c6e8}
 #bvBar{position:absolute;left:0;right:0;bottom:0;padding:6px 8px calc(env(safe-area-inset-bottom) + 8px);background:linear-gradient(#05091400,#050914ee 30%);pointer-events:auto}
-.bvScope{font-size:12px;color:#9fb0d8;margin:0 4px 4px}.bvRow{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}.bvRow::-webkit-scrollbar{display:none}.bvRow button{flex:0 0 auto}
+.bvScope{font-size:12px;color:#9fb0d8;margin:0 4px 4px}.bvRow{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}.bvRow::-webkit-scrollbar{display:none}.bvRow button{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px}.bvI{display:inline-block;width:18px;height:18px;background:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;vertical-align:-4px;margin-right:3px}
 #bvEnd{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#02050ccc;pointer-events:auto}.bvCard{background:#0d1530;border:1px solid #ffffff22;border-radius:18px;padding:18px;max-width:420px;width:90%;text-align:center}
 .rgt{border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:18px;overflow:hidden;margin:12px 0 10px;background:radial-gradient(120% 90% at 50% 40%,color-mix(in srgb,var(--c) 14%,#0b1224),#060a16)}
 .rgv{position:relative;height:min(46vh,330px);touch-action:none}.rgv canvas{width:100%;height:100%;display:block}
@@ -2682,6 +2682,11 @@ function bvSyncShip(s,g,alpha){
  u.engines.forEach(e=>{const k=.35+.9*Math.min(1,sp)*(.4+.6*s.sub.propulsion)*(.85+.15*Math.sin(BV.time*30+e.id));e.scale.setScalar(e.userData.sz*k);e.material.opacity=Math.min(1,.4+k*.6)});
  if(u.shield){const a=Math.max(0,1-(BV.time-u.shT)/.6);u.shield.material.opacity=a*.55;u.shield.visible=a>0}
  u.ring.material.opacity=BV.sel===s?.85:0;
+ // hull damage states: sparks under 75%, venting plasma under 50%, fires under 25% (looping sheets on damage zones)
+ const hf=(s.struct+s.armour)/Math.max(1e-6,s.structMax+s.armourMax),lvl=hf<.25?3:hf<.5?2:hf<.75?1:0;
+ u.dmg=u.dmg||[];while(u.dmg.length<lvl&&s.rig&&s.rig.z.length){const z=s.rig.z[(u.dmg.length*7+3)%s.rig.z.length],id=['sparks_loop','plasma_leak','explosion_small'][u.dmg.length];const d=bvFx(id),t=bvTex(id).clone();t.repeat.set(1/d.cols,1/d.rows);t.needsUpdate=true;
+  const sp=new T.Sprite(new T.SpriteMaterial({map:t,color:u.dmg.length===1?u.col:new T.Color('#ffd0a0'),transparent:true,depthWrite:false,blending:T.AdditiveBlending}));sp.position.set(z[2][0]*BV.SV,z[2][1]*BV.SV,z[2][2]*BV.SV);sp.scale.setScalar(Math.max(.15,u.L*BV.SV*(u.dmg.length===2?.35:.25)));sp.userData={d,ph:Math.random()};g.add(sp);u.dmg.push(sp)}
+ u.dmg.forEach(sp=>{const d=sp.userData.d,n=d.cols*d.rows,k=Math.floor(((BV.time/(d.durationSec||1))+sp.userData.ph)%1*n);sp.material.map.offset.set((k%d.cols)/d.cols,1-(Math.floor(k/d.cols)+1)/d.rows);if(d.id==='explosion_small')sp.material.opacity=.5+.3*Math.sin(BV.time*5)});
  g.visible=s.alive&&s.status==='active';
  if(s.cloaked&&u.hold)u.hold.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=s.sideId==='A'?.35:.08}});
  else if(u.wasCloaked&&u.hold)u.hold.traverse(o=>{if(o.material){o.material.opacity=1;o.material.transparent=false}});
@@ -2705,6 +2710,7 @@ function bvHandleEvents(){
   else if(e.k==='impact'&&e.blocked){bvSprite('impact_kinetic',V3(e.at),.6,null,.4)}
   else if(e.k==='intercept'){bvSprite('impact_energy_small',V3(e.at),.4,new T.Color('#ffe9a8'),.3)}
   else if(e.k==='escaped'||e.k==='decloak'){const sh=b.ships.find(x=>x.id===e.s);if(sh)bvSprite('warp_flash',V3(sh.pos),1.6,bvCol(sh.fac),.6)}
+  else if(e.k==='hazard'){bvSprite('explosion_reactor',V3(e.at),2.4,new T.Color('#b48cff'),2);bvSnd('boom')}
   else if(e.k==='captured'){const sh=b.ships.find(x=>x.id===e.s);if(sh)bvSprite('warp_flash',V3(sh.pos),1.2,new T.Color('#ffffff'),.6)}
  }}
 function bvImpact(p,w,col,tid){const big=w&&(w.delivery==='guided'||w.damageWeight>1.2);bvSprite(big?'impact_energy_large':(w&&w.delivery==='projectile'?'impact_kinetic':'impact_energy_small'),p,big?.9:.5,col,big?.7:.4)}
@@ -2713,7 +2719,7 @@ function bvSnd(){}
 function bvProjectiles(){
  const b=BV.b,seen=new Set();
  for(const p of b.proj){if(!p.alive)continue;seen.add(p.id);let o=BV.pobj.get(p.id);
-  if(!o){const fx=p.w.effect||{},col=bvCol(p.src.fac);o=new T.Sprite(new T.SpriteMaterial({map:bvTex(fx.fire||'torpedo_head'),color:col,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));o.scale.setScalar(p.mine?.3:.32);BV.scene.add(o);BV.pobj.set(p.id,o)}
+  if(!o){const fx=p.w.effect||{},col=bvCol(p.src.fac);o=new T.Sprite(new T.SpriteMaterial({map:bvTex(fx.fire||'torpedo_head'),color:col,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));o.scale.setScalar(p.mine?.3:p.craft?.22:.32);BV.scene.add(o);BV.pobj.set(p.id,o)}
   o.position.set(p.pos[0],p.pos[1],p.pos[2]);if(p.mine)o.material.opacity=.6+.4*Math.sin(BV.time*4)}
  for(const [id,o] of BV.pobj)if(!seen.has(id)){BV.scene.remove(o);o.material.dispose();BV.pobj.delete(id)}}
 
@@ -2744,6 +2750,7 @@ function bvFrame(rdt){
  const alpha=Math.min(1,BV.acc/DT);
  b.ships.forEach(s=>{const g=BV.objs.get(s.id)||bvBuildShip(s);bvSyncShip(s,g,alpha)});
  BV.obs.forEach(o=>{if(!o.userData.m){const src=getModel(o.userData.ob.assetId);if(src){const h=src.clone(true);h.scale.multiplyScalar(o.userData.ob.r*2);o.add(h);o.userData.m=h;o.userData.ph.visible=false}}o.rotation.y+=rdt*.05*o.userData.ob.spin});
+ if(BV.disc)BV.disc.rotation.z+=rdt*.3;
  bvHandleEvents();bvProjectiles();bvTickFx(rdt);bvCamera(rdt);BV.ctl.update();
  BV.comp.render();
  if(!BV.hudT||BV.time-BV.hudT>.25){BV.hudT=BV.time;bvHud()}
@@ -2767,6 +2774,9 @@ async function bvOpen(scn,opt={}){
  cam.position.set(0,16,-30);ctl.target.set(0,0,0);
  const b=SFCE.create(scn,D,{seed:opt.seed||((Math.random()*1e9)|0),events:true});
  Object.assign(BV,{on:true,b,scene,cam,comp,ctl,root,time:0,acc:0,speed:1,paused:false,sel:null,camMode:'cinematic',fx:[],objs:new Map(),pobj:new Map(),obs:[],evI:0,ended:false,player:opt.player||'A',spread:20,minFps:99,scn});
+ const grav=b.env.gravity;if(grav){const c=grav.centreKm||[0,0,0],hole=new T.Mesh(new T.SphereGeometry(grav.eventHorizonKm||1,32,16),new T.MeshBasicMaterial({color:0x000000}));hole.position.set(c[0],c[1],c[2]);scene.add(hole);
+  const disc=new T.Mesh(new T.RingGeometry((grav.eventHorizonKm||1)*1.3,(grav.eventHorizonKm||1)*5,64),new T.MeshBasicMaterial({map:bvTex('shockwave_ring'),color:0xffa860,transparent:true,opacity:.75,blending:T.AdditiveBlending,side:T.DoubleSide,depthWrite:false}));disc.rotation.x=-Math.PI/2+.25;disc.position.copy(hole.position);scene.add(disc);BV.disc=disc;
+  const glow=new T.Sprite(new T.SpriteMaterial({map:bvTex('exhaust_core'),color:0xb48cff,transparent:true,opacity:.6,blending:T.AdditiveBlending,depthWrite:false}));glow.scale.setScalar((grav.eventHorizonKm||1)*7);glow.position.copy(hole.position);scene.add(glow)}
  b.obstacles.forEach(o=>{const g=new T.Group(),ph=new T.Mesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0x6b6458,roughness:.95,flatShading:true}));ph.scale.setScalar(o.r);g.add(ph);g.userData={ob:o,ph};g.position.set(o.pos[0],o.pos[1],o.pos[2]);g.rotation.set(o.spin*6,o.spin*3,0);scene.add(g);BV.obs.push(g)});
  const ids=new Set(b.ships.map(s=>s.rigId).concat(b.obstacles.map(o=>o.assetId)));ids.forEach(id=>getModel(id));
  BV.onResize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();comp.setSize(innerWidth,innerHeight)};addEventListener('resize',BV.onResize);
@@ -2787,9 +2797,10 @@ function bvPick(e){if(e.pointerType==='mouse'&&e.button!==0)return;if(BV.pd&&Mat
  if(best){BV.sel=best;bvHud();bvBar()}}
 const BV_ORD=[['charge','Charge'],['assault','Assault'],['circle','Circle'],['strafe','Strafe'],['evade','Evade'],['flank','Flank'],['pursue','Pursue'],['standoff','Standoff'],['focus_fire','Focus fire'],['escort','Escort'],['screen','Screen'],['hold_position','Hold'],['ambush','Ambush'],['board','Board'],['ram','Ram'],['retreat','Retreat'],['repair','Repair'],['hail','Hail'],['surrender','Surrender']];
 const BV_PWR=[['balanced','Balanced'],['max_firepower','Firepower'],['defensive','Defensive'],['max_mobility','Mobility'],['silent_running','Silent'],['emergency_repairs','Repairs'],['emergency_withdrawal','Withdraw']];
+function bvIco(dir,k){const u=`combat/icons/${dir}/${k}.svg`;return `<i class="bvI" style="-webkit-mask-image:url(${u});mask-image:url(${u})"></i>`}
 function bvBar(){
  const sel=BV.sel&&BV.sel.sideId===BV.player?BV.sel:null,scope=sel?'Selected ship':'Whole fleet';
- $('bvBar').innerHTML=`<div class="bvScope">${scope}${sel?' · <button data-bv="scope">Whole fleet</button>':''}</div><div class="bvRow">${BV_ORD.map(([k,n])=>`<button data-bv="ord" data-v="${k}">${n}</button>`).join('')}</div><div class="bvRow">${BV_PWR.map(([k,n])=>`<button data-bv="pwr" data-v="${k}">${n}</button>`).join('')}</div>`}
+ $('bvBar').innerHTML=`<div class="bvScope">${scope}${sel?' · <button data-bv="scope">Whole fleet</button>':''}</div><div class="bvRow">${BV_ORD.map(([k,n])=>`<button data-bv="ord" data-v="${k}">${bvIco('orders',k)}${n}</button>`).join('')}</div><div class="bvRow">${BV_PWR.map(([k,n])=>`<button data-bv="pwr" data-v="${k}">${bvIco('power',k)}${n}</button>`).join('')}</div>`}
 function bvClick(e){const t=e.target.closest('[data-bv]');if(!t)return;const k=t.dataset.bv,v=t.dataset.v,b=BV.b;
  const mine=b.sides[BV.player].ships.filter(s=>s.alive&&s.status==='active'),tgt=BV.sel&&BV.sel.sideId===BV.player?[BV.sel]:mine;
  if(k==='ord'){if(v==='surrender'){if(confirm('Surrender this battle?'))b.sides[BV.player].surrendered=true;return}
@@ -2805,7 +2816,7 @@ function bvClick(e){const t=e.target.closest('[data-bv]');if(!t)return;const k=t
 function bvHud(){
  const b=BV.b;if(!b||!$('bvTop'))return;
  const sideBar=id=>{const S=b.sides[id],tot=S.ships.reduce((a,s)=>a+s.H,0),now=S.ships.filter(s=>s.alive&&s.status==='active').reduce((a,s)=>a+(s.struct+s.armour)/(s.structMax+s.armourMax)*s.H,0),f=window.SFC.effects.factionColours[S.faction]||{primary:'#fff'};
-  return `<div class="bvSide"><b style="color:${f.primary}">${esc(MAJN[S.faction]||S.faction)}</b> <small>${S.ships.filter(s=>s.alive&&s.status==='active').length}/${S.ships.length} · morale ${Math.round(S.morale)}</small><i><u style="width:${Math.round(100*now/Math.max(1e-6,tot))}%;background:${f.primary}"></u></i></div>`};
+  return `<div class="bvSide"><b style="color:${f.primary}">${esc(MAJN[S.faction]||S.faction)}</b> <small>${S.ships.filter(s=>s.alive&&s.status==='active').length}/${S.ships.length} · ${bvIco('morale',S.morale>=55?'steady':S.morale>=35?'shaken':S.morale>=15?'wavering':'broken')}${Math.round(S.morale)}</small><i><u style="width:${Math.round(100*now/Math.max(1e-6,tot))}%;background:${f.primary}"></u></i></div>`};
  $('bvTop').innerHTML=`<div class="bvSides">${sideBar('A')}${sideBar('B')}</div><div class="bvCtl"><span>${Math.floor(b.t/60)}:${String(Math.floor(b.t%60)).padStart(2,'0')}</span><button data-bv="pause">${BV.paused?'▶':'❚❚'}</button>${[1,2,4].map(x=>`<button data-bv="spd" data-v="${x}" class="${BV.speed===x&&!BV.paused?'on':''}">${x}×</button>`).join('')}<button data-bv="cam" data-v="cinematic" class="${BV.camMode==='cinematic'?'on':''}">Cinematic</button><button data-bv="cam" data-v="orbit" class="${BV.camMode==='orbit'?'on':''}">Free</button><button data-bv="cam" data-v="top" class="${BV.camMode==='top'?'on':''}">Tactical</button>${BV.sel?`<button data-bv="cam" data-v="follow" class="${BV.camMode==='follow'?'on':''}">Follow</button>`:''}<button data-bv="exit">✕</button></div><div class="bvEnv">${esc((window.SFC.balance.environments.environments[b.envId]||{}).description||'')} · ${BV.fps?Math.round(BV.fps)+' fps':''}</div>`;
  const s=BV.sel;
  if(s){const sh=s.shield.map((x,i)=>Math.round(100*x/Math.max(1e-6,s.maxShield[i]))),hl=Math.round(100*(s.struct+s.armour)/(s.structMax+s.armourMax));
