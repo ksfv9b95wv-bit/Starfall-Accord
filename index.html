@@ -338,6 +338,19 @@ html.pc .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size
 #s3d .s3f small{color:#9fb0d6}
 @keyframes s3in{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#s3d{animation:none}}
+.bvT{width:100%;border-collapse:collapse;margin:8px 0}.bvT td,.bvT th{padding:4px 6px;text-align:center;font-size:14px}.bvT td:first-child{text-align:left}
+#bvRoot{position:fixed;inset:0;z-index:60;pointer-events:none;font-family:inherit;color:#e8eefc}
+#bvTouch{position:absolute;inset:0;pointer-events:auto;touch-action:none}
+#bvTop{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 6px) 10px 6px;background:linear-gradient(#050914e6,#05091400);pointer-events:none}
+.bvSides{display:flex;gap:10px}.bvSide{flex:1;font-size:13px}.bvSide i{display:block;height:5px;background:#ffffff1a;border-radius:3px;margin-top:3px;overflow:hidden}.bvSide u{display:block;height:100%;border-radius:3px;transition:width .3s}
+.bvCtl{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:6px;pointer-events:auto}.bvCtl span{font-variant-numeric:tabular-nums;margin-right:4px}
+.bvCtl button,#bvBar button,#bvSel button{background:#0b1326cc;border:1px solid #ffffff2a;color:#e8eefc;border-radius:10px;padding:6px 9px;font-size:13px;cursor:pointer}.bvCtl button.on{border-color:#58f0a0;color:#58f0a0}
+.bvEnv{font-size:11px;color:#9fb0d8;margin-top:4px}
+#bvSel{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 112px);display:none;background:#0a1020d9;border:1px solid #ffffff22;border-radius:14px;padding:8px 12px;font-size:13px;pointer-events:auto}
+.bvBars{display:flex;flex-direction:column;gap:2px;margin-top:4px;color:#b8c6e8}
+#bvBar{position:absolute;left:0;right:0;bottom:0;padding:6px 8px calc(env(safe-area-inset-bottom) + 8px);background:linear-gradient(#05091400,#050914ee 30%);pointer-events:auto}
+.bvScope{font-size:12px;color:#9fb0d8;margin:0 4px 4px}.bvRow{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}.bvRow::-webkit-scrollbar{display:none}.bvRow button{flex:0 0 auto}
+#bvEnd{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#02050ccc;pointer-events:auto}.bvCard{background:#0d1530;border:1px solid #ffffff22;border-radius:18px;padding:18px;max-width:420px;width:90%;text-align:center}
 .rgt{border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:18px;overflow:hidden;margin:12px 0 10px;background:radial-gradient(120% 90% at 50% 40%,color-mix(in srgb,var(--c) 14%,#0b1224),#060a16)}
 .rgv{position:relative;height:min(46vh,330px);touch-action:none}.rgv canvas{width:100%;height:100%;display:block}
 .rgm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 64px;color:#9fb0d8;font-size:14px;pointer-events:none}
@@ -2309,6 +2322,7 @@ function burst(x,y,color,n=80,spd=1.8){const pos=new Float32Array(n*3),vel=[];fo
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));const p=new T.Points(g,new T.PointsMaterial({color,size:.16,map:G.glow,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));G.scene.add(p);G.fx.push({p,vel,life:0,max:1.8});
  const ring=new T.Mesh(new T.RingGeometry(.2,.28,48),new T.MeshBasicMaterial({color,transparent:true,side:T.DoubleSide,blending:T.AdditiveBlending,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.set(wx(x,y),.05,wz(y));G.scene.add(ring);G.fx.push({ring,life:0,max:1.2})}
 function loop(){requestAnimationFrame(loop);if(document.hidden)return;const dt=Math.min(G.clock.getDelta(),.05),t=G.clock.elapsedTime,C=G.cur,Tg=G.tgt;
+ if(BV.on){try{bvFrame(dt)}catch(e){console.error(e);BV.err=String(e&&e.message||e);bvClose()}return}
  if(UI.demo)Tg.yaw+=dt*.04;
  for(let i=0;i<2&&G.texQ.length;i++){const s=G.texQ.shift(),o=G.sys[s.id];if(o){o.pm.material.map=planetTex(s);o.pm.material.color.set(0xffffff);o.pm.material.needsUpdate=true}}
  const k=1-Math.pow(.0025,dt);C.x+=(Tg.x-C.x)*k;C.z+=(Tg.z-C.z)*k;C.dist+=(Tg.dist-C.dist)*k;C.yaw+=(Tg.yaw-C.yaw)*k;
@@ -2620,6 +2634,215 @@ function ringBeams(g){const out=[],Y=new T.Vector3(0,1,0);G.hbGeo=G.hbGeo||new T
   const c=new T.Mesh(G.hbGeo,new T.MeshBasicMaterial({color:0x6fe8ff,transparent:true,opacity:.4,blending:T.AdditiveBlending,depthWrite:false}));c.scale.set(1,len,1);c.position.copy(from).add(to).multiplyScalar(.5);c.quaternion.setFromUnitVectors(Y,to.clone().sub(from).normalize());
   const sp=new T.Sprite(new T.SpriteMaterial({map:G.glow,color:0x8ff4ff,blending:T.AdditiveBlending,transparent:true,opacity:.7,depthWrite:false}));sp.position.copy(to);sp.scale.setScalar(90);
   g.add(c,sp);out.push({c,s:sp})});return out}
+// ================= TACTICAL COMBAT (3D battle view) =================
+// Simulation lives in combat/engine.js (window.SFCE) with data in combat/data.js (window.SFC); this view only draws it.
+// It borrows the game's renderer (phones allow few 3D contexts) and pauses the galaxy map while a battle is open.
+const BV={on:false,speed:1,acc:0,sel:null,camMode:'orbit',fx:[],pool:{},tex:{},objs:new Map(),pobj:new Map(),obs:[],evI:0,ended:false,SV:4,fps:0,fpsN:0,fpsT:0,minFps:99};
+function bvLoadScript(src){return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
+async function bvEnsure(){if(!window.SFC)await bvLoadScript('combat/data.js');if(!window.SFCE)await bvLoadScript('combat/engine.js');return window.SFC}
+function bvTex(id){if(BV.tex[id])return BV.tex[id];const t=new T.TextureLoader().load('combat/fx/'+id+'.png');t.colorSpace=T.SRGBColorSpace;BV.tex[id]=t;return t}
+function bvFx(id){return (window.SFC.effects.effects||[]).find(e=>e.id===id)||{id,type:'sprite',cols:1,rows:1,frames:1,durationSec:.5,blend:'additive',worldSizeM:40}}
+function bvCol(fac){const c=(window.SFC.effects.factionColours||{})[fac];return new T.Color(c?c.primary:'#ffffff')}
+// sprite effect (single image or animated sheet); km world units
+function bvSprite(id,pos,sizeKm,col,dur,opt={}){
+ const d=bvFx(id),base=bvTex(id),tex=d.cols*d.rows>1?base.clone():base;
+ if(d.cols*d.rows>1){tex.repeat.set(1/d.cols,1/d.rows);tex.needsUpdate=true}
+ const m=new T.SpriteMaterial({map:tex,color:col||new T.Color(d.defaultColour||'#ffffff'),transparent:true,depthWrite:false,blending:d.blend==='normal'?T.NormalBlending:T.AdditiveBlending});
+ const s=new T.Sprite(m);s.position.copy(pos);s.scale.setScalar(sizeKm);BV.scene.add(s);
+ const fx={o:s,d,cl:tex!==base,t0:BV.time,dur:dur||d.durationSec||.5,size:sizeKm,grow:opt.grow||0,loop:!!opt.loop,fade:opt.fade!==false,vel:opt.vel||null};BV.fx.push(fx);bvSheet(fx,0);return fx}
+function bvSheet(fx,f){const d=fx.d;if(d.cols*d.rows<=1)return;const n=Math.min(d.frames||d.cols*d.rows,d.cols*d.rows),k=Math.min(n-1,Math.floor(f*n));const c=k%d.cols,r=Math.floor(k/d.cols);fx.o.material.map.offset.set(c/d.cols,1-(r+1)/d.rows)}
+// beam strip between two points, facing the camera
+function bvBeam(id,a,b,col,dur,width){
+ const g=new T.PlaneGeometry(1,1),m=new T.MeshBasicMaterial({map:bvTex(id),color:col,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide});
+ const o=new T.Mesh(g,m);BV.scene.add(o);const fx={o,beam:{a:a.clone(),b:b.clone(),w:width},t0:BV.time,dur,fade:true,d:{cols:1,rows:1}};bvOrientBeam(fx);BV.fx.push(fx);return fx}
+function bvOrientBeam(fx){const {a,b,w}=fx.beam,o=fx.o,x=b.clone().sub(a),L=x.length();if(L<1e-6)return;x.normalize();
+ const mid=a.clone().add(b).multiplyScalar(.5),toC=BV.cam.position.clone().sub(mid).normalize(),y=new T.Vector3().crossVectors(toC,x).normalize(),z=new T.Vector3().crossVectors(x,y);
+ o.matrix.makeBasis(x,y,z);o.matrix.scale(new T.Vector3(L,w,1));o.matrix.setPosition(mid);o.matrixAutoUpdate=false;o.matrixWorldNeedsUpdate=true}
+const V3=a=>new T.Vector3(a[0],a[1],a[2]);
+
+function bvBuildShip(s){
+ const g=new T.Group(),D=window.SFC,rig=s.rig,col=bvCol(s.fac),L=rig?Math.max(rig.dim[0],rig.dim[2]):.2;
+ g.userData={s,L,col,hold:null,engines:[],shield:null,shT:-9};
+ const ph=new T.Mesh(new T.OctahedronGeometry(.5),new T.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.4,roughness:.5}));ph.scale.set(L*BV.SV*.35,L*BV.SV*.12,L*BV.SV*.5);g.add(ph);g.userData.ph=ph;
+ // engines
+ if(rig)rig.eng.slice(0,8).forEach(e=>{const sp=new T.Sprite(new T.SpriteMaterial({map:bvTex('exhaust_core'),color:col,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));sp.position.set(e[0][0]*BV.SV,e[0][1]*BV.SV,e[0][2]*BV.SV);const sz=Math.max(.02,e[1]*BV.SV*2.6);sp.scale.setScalar(sz);sp.userData.sz=sz;g.add(sp);g.userData.engines.push(sp)});
+ // shield ellipsoid (shown on impact)
+ if(rig){const sm=new T.MeshBasicMaterial({map:bvTex('shield_hex'),color:col,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide});const t=sm.map.clone();t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(4,2);t.needsUpdate=true;sm.map=t;
+  const sh=new T.Mesh(new T.SphereGeometry(1,24,16),sm);sh.scale.set(rig.sh[0]*BV.SV,rig.sh[1]*BV.SV,rig.sh[2]*BV.SV);sh.position.set(rig.shc[0]*BV.SV,rig.shc[1]*BV.SV,rig.shc[2]*BV.SV);g.add(sh);g.userData.shield=sh}
+ // selection ring
+ const ring=new T.Mesh(new T.RingGeometry(.55,.62,40),new T.MeshBasicMaterial({color:s.sideId==='A'?0x58f0a0:0xff6a5a,transparent:true,opacity:.0,side:T.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.scale.setScalar(L*BV.SV*1.1);g.add(ring);g.userData.ring=ring;
+ BV.scene.add(g);BV.objs.set(s.id,g);return g}
+function bvSyncShip(s,g,alpha){
+ const u=g.userData;
+ if(!u.hold){const src=getModel(s.rigId);if(src){const h=src.clone(true);h.scale.multiplyScalar(u.L*BV.SV);g.add(h);u.hold=h;u.ph.visible=false}}
+ const p=s._pp?V3(s._pp).lerp(V3(s.pos),alpha):V3(s.pos);g.position.copy(p);
+ const f=V3(s.f),up=new T.Vector3(0,1,0),l=new T.Vector3().crossVectors(up,f).normalize(),u2=new T.Vector3().crossVectors(f,l);
+ const m=new T.Matrix4().makeBasis(l,u2,f);g.quaternion.setFromRotationMatrix(m);g.rotateZ(s.bank||0);
+ const sp=Math.hypot(s.vel[0],s.vel[1],s.vel[2])/Math.max(.05,s.mob.maxSpeedKmS||1);
+ u.engines.forEach(e=>{const k=.35+.9*Math.min(1,sp)*(.4+.6*s.sub.propulsion)*(.85+.15*Math.sin(BV.time*30+e.id));e.scale.setScalar(e.userData.sz*k);e.material.opacity=Math.min(1,.4+k*.6)});
+ if(u.shield){const a=Math.max(0,1-(BV.time-u.shT)/.6);u.shield.material.opacity=a*.55;u.shield.visible=a>0}
+ u.ring.material.opacity=BV.sel===s?.85:0;
+ g.visible=s.alive&&s.status==='active';
+ if(s.cloaked&&u.hold)u.hold.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=s.sideId==='A'?.35:.08}});
+ else if(u.wasCloaked&&u.hold)u.hold.traverse(o=>{if(o.material){o.material.opacity=1;o.material.transparent=false}});
+ u.wasCloaked=s.cloaked}
+
+function bvHandleEvents(){
+ const b=BV.b;if(!b)return;const ev=b.ev;
+ for(;BV.evI<ev.length;BV.evI++){const e=ev[BV.evI];
+  if(BV.fx.length>260&&e.k==='shot'&&!e.hit)continue;   // keep phones smooth in big fights
+  if(BV.fx.length>360&&e.k!=='destroyed')continue;
+  const s=b.ships.find(x=>x.id===e.s);
+  if(e.k==='shot'){const w=window.SFC.weapons[e.w],col=s?bvCol(s.fac):new T.Color('#fff'),a=V3(e.from),c=V3(e.to);
+   if(e.pd){bvBeam('beam_phase',a,c,new T.Color('#ffe9a8'),.12,.03);continue}
+   const fx=w&&w.effect||{};
+   if(w&&w.delivery==='beam'){bvBeam(fx.fire||'beam_phase',a,c,col,Math.min(.9,(w.beamDurationSec||.5)),.06+.05*(w.sizes&&w.sizes.length));}
+   else{const dir=c.clone().sub(a),tt=Math.max(.15,Math.min(1.2,e.travel||dir.length()/8));bvSprite(fx.fire||'bolt_pulse',a,.35,col,tt,{vel:dir.multiplyScalar(1/tt),fade:false})}
+   if(e.hit)setTimeout(()=>{if(BV.on)bvImpact(c,w,col,e.tgt)},w&&w.delivery==='beam'?0:Math.min(1200,(e.travel||.3)*1000/BV.speed));
+   if(BV.fx.length<220)bvSprite('muzzle_flash',a,.25,col,.25)}
+  else if(e.k==='shieldHit'){const g=BV.objs.get(e.s);if(g)g.userData.shT=BV.time}
+  else if(e.k==='destroyed'){const p=V3(e.at),big=e.kind!=='explosion_small';bvSprite(e.kind,p,big?3.2:1.8,null,bvFx(e.kind).durationSec);bvSprite('shockwave_ring',p,.5,new T.Color('#9fd8ff'),1.2,{grow:big?7:4});for(let i=0;i<5;i++)bvSprite('debris_chunks',p.clone(),.25,null,3,{vel:new T.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(.8),fade:true});bvSnd('boom')}
+  else if(e.k==='impact'&&e.blocked){bvSprite('impact_kinetic',V3(e.at),.6,null,.4)}
+  else if(e.k==='intercept'){bvSprite('impact_energy_small',V3(e.at),.4,new T.Color('#ffe9a8'),.3)}
+  else if(e.k==='escaped'||e.k==='decloak'){const sh=b.ships.find(x=>x.id===e.s);if(sh)bvSprite('warp_flash',V3(sh.pos),1.6,bvCol(sh.fac),.6)}
+  else if(e.k==='captured'){const sh=b.ships.find(x=>x.id===e.s);if(sh)bvSprite('warp_flash',V3(sh.pos),1.2,new T.Color('#ffffff'),.6)}
+ }}
+function bvImpact(p,w,col,tid){const big=w&&(w.delivery==='guided'||w.damageWeight>1.2);bvSprite(big?'impact_energy_large':(w&&w.delivery==='projectile'?'impact_kinetic':'impact_energy_small'),p,big?.9:.5,col,big?.7:.4)}
+function bvSnd(){}
+
+function bvProjectiles(){
+ const b=BV.b,seen=new Set();
+ for(const p of b.proj){if(!p.alive)continue;seen.add(p.id);let o=BV.pobj.get(p.id);
+  if(!o){const fx=p.w.effect||{},col=bvCol(p.src.fac);o=new T.Sprite(new T.SpriteMaterial({map:bvTex(fx.fire||'torpedo_head'),color:col,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));o.scale.setScalar(p.mine?.3:.32);BV.scene.add(o);BV.pobj.set(p.id,o)}
+  o.position.set(p.pos[0],p.pos[1],p.pos[2]);if(p.mine)o.material.opacity=.6+.4*Math.sin(BV.time*4)}
+ for(const [id,o] of BV.pobj)if(!seen.has(id)){BV.scene.remove(o);o.material.dispose();BV.pobj.delete(id)}}
+
+function bvTickFx(dt){
+ for(let i=BV.fx.length-1;i>=0;i--){const f=BV.fx[i],k=(BV.time-f.t0)/f.dur;
+  if(k>=1&&!f.loop){BV.scene.remove(f.o);if(f.beam)f.o.geometry.dispose();if(f.cl)f.o.material.map.dispose();f.o.material.dispose();BV.fx.splice(i,1);continue}
+  if(f.beam){bvOrientBeam(f);f.o.material.opacity=f.fade?1-k*k:1;continue}
+  if(f.vel)f.o.position.addScaledVector(f.vel,dt);
+  if(f.grow)f.o.scale.setScalar(f.size+f.grow*k);
+  bvSheet(f,k%1);if(f.fade&&!(f.d.cols*f.d.rows>1))f.o.material.opacity=1-k}}
+
+function bvCamera(dt){
+ const b=BV.b,act=b.ships.filter(s=>s.alive&&s.status==='active');if(!act.length)return;
+ const c=act.reduce((a,s)=>a.add(V3(s.pos)),new T.Vector3()).multiplyScalar(1/act.length);
+ if(BV.camMode==='follow'&&BV.sel&&BV.sel.alive){const s=BV.sel,p=V3(s.pos),back=V3(s.f).multiplyScalar(-s.rig?Math.max(s.rig.dim[2],.2)*BV.SV*4:2);
+  const want=p.clone().add(back).add(new T.Vector3(0,1.2,0));BV.cam.position.lerp(want,Math.min(1,dt*2.5));BV.ctl.target.lerp(p,Math.min(1,dt*4))}
+ else if(BV.camMode==='cinematic'){const t=BV.time*.08,r=Math.max(14,BV.spread*1.1);BV.cam.position.lerp(c.clone().add(new T.Vector3(Math.sin(t)*r,r*.35+Math.sin(t*.7)*3,Math.cos(t)*r)),Math.min(1,dt*.8));BV.ctl.target.lerp(c,Math.min(1,dt*1.5))}
+ else if(BV.camMode==='top'){BV.cam.position.lerp(c.clone().add(new T.Vector3(0,Math.max(30,BV.spread*1.6),.01)),Math.min(1,dt*2));BV.ctl.target.lerp(c,Math.min(1,dt*2))}
+ else BV.ctl.target.lerp(c,Math.min(1,dt*.6));
+ BV.spread=act.reduce((m,s)=>Math.max(m,V3(s.pos).distanceTo(c)),5)}
+
+function bvFrame(rdt){
+ if(!BV.on)return;
+ const t0=performance.now();BV.time+=rdt;
+ BV.fpsN++;BV.fpsT+=rdt;if(BV.fpsT>=1){BV.fps=BV.fpsN/BV.fpsT;if(BV.b&&BV.b.t>3)BV.minFps=Math.min(BV.minFps,BV.fps);BV.fpsN=0;BV.fpsT=0}
+ const b=BV.b,DT=.1;
+ if(!BV.paused&&!b.over){BV.acc+=rdt*BV.speed;let n=0;while(BV.acc>=DT&&n<8){b.ships.forEach(s=>{s._pp=s.pos.slice()});SFCE.step(b,DT);BV.acc-=DT;n++}}
+ const alpha=Math.min(1,BV.acc/DT);
+ b.ships.forEach(s=>{const g=BV.objs.get(s.id)||bvBuildShip(s);bvSyncShip(s,g,alpha)});
+ BV.obs.forEach(o=>{if(!o.userData.m){const src=getModel(o.userData.ob.assetId);if(src){const h=src.clone(true);h.scale.multiplyScalar(o.userData.ob.r*2);o.add(h);o.userData.m=h;o.userData.ph.visible=false}}o.rotation.y+=rdt*.05*o.userData.ob.spin});
+ bvHandleEvents();bvProjectiles();bvTickFx(rdt);bvCamera(rdt);BV.ctl.update();
+ BV.comp.render();
+ if(!BV.hudT||BV.time-BV.hudT>.25){BV.hudT=BV.time;bvHud()}
+ if(b.over&&!BV.ended){BV.ended=true;setTimeout(bvResult,1500)}
+ BV.cpu=(BV.cpu||0)*.95+(performance.now()-t0)*.05}
+
+async function bvOpen(scn,opt={}){
+ if(!G.ok){alert('3D battles need 3D graphics, which this device does not have.');return}
+ const D=await bvEnsure();
+ const {OrbitControls}=await import('three/addons/controls/OrbitControls.js');
+ const [{EffectComposer},{RenderPass},{UnrealBloomPass},{OutputPass}]=await Promise.all(['postprocessing/EffectComposer.js','postprocessing/RenderPass.js','postprocessing/UnrealBloomPass.js','postprocessing/OutputPass.js'].map(p=>import('three/addons/'+p)));
+ bvClose(true);
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(50,innerWidth/innerHeight,.05,2000);
+ const bd=(D.env.backdrops||[]).find(x=>x.id===scn.environment)||(D.env.backdrops||[])[0];
+ if(bd){const cube=new T.CubeTextureLoader().setPath('combat/sky/').load(bd.faces);cube.colorSpace=T.SRGBColorSpace;scene.background=cube}
+ scene.add(new T.AmbientLight(new T.Color(bd&&bd.ambientColour||'#556'),1.1));const key=new T.DirectionalLight(new T.Color(bd&&bd.keyLightColour||'#fff'),2.4*(bd&&bd.keyLightIntensity||1));const kd=bd&&bd.keyLightDir||[.4,.6,.5];key.position.set(kd[0]*50,kd[1]*50,kd[2]*50);scene.add(key);
+ const rim=new T.DirectionalLight(0x8fb4ff,.8);rim.position.set(-40,10,-30);scene.add(rim);
+ const comp=new EffectComposer(G.R);comp.addPass(new RenderPass(scene,cam));comp.addPass(new UnrealBloomPass(new T.Vector2(innerWidth/2,innerHeight/2),.55,.35,.7));comp.addPass(new OutputPass());
+ const root=document.createElement('div');root.id='bvRoot';root.innerHTML=`<div id="bvTouch"></div><div id="bvTop"></div><div id="bvSel"></div><div id="bvBar"></div><div id="bvEnd"></div>`;document.body.appendChild(root);
+ const ctl=new OrbitControls(cam,$('bvTouch'));ctl.enableDamping=true;ctl.minDistance=2;ctl.maxDistance=160;
+ cam.position.set(0,16,-30);ctl.target.set(0,0,0);
+ const b=SFCE.create(scn,D,{seed:opt.seed||((Math.random()*1e9)|0),events:true});
+ Object.assign(BV,{on:true,b,scene,cam,comp,ctl,root,time:0,acc:0,speed:1,paused:false,sel:null,camMode:'cinematic',fx:[],objs:new Map(),pobj:new Map(),obs:[],evI:0,ended:false,player:opt.player||'A',spread:20,minFps:99,scn});
+ b.obstacles.forEach(o=>{const g=new T.Group(),ph=new T.Mesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0x6b6458,roughness:.95,flatShading:true}));ph.scale.setScalar(o.r);g.add(ph);g.userData={ob:o,ph};g.position.set(o.pos[0],o.pos[1],o.pos[2]);g.rotation.set(o.spin*6,o.spin*3,0);scene.add(g);BV.obs.push(g)});
+ const ids=new Set(b.ships.map(s=>s.rigId).concat(b.obstacles.map(o=>o.assetId)));ids.forEach(id=>getModel(id));
+ BV.onResize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();comp.setSize(innerWidth,innerHeight)};addEventListener('resize',BV.onResize);
+ $('bvTouch').addEventListener('pointerdown',e=>{BV.pd=[e.clientX,e.clientY]});$('bvTouch').addEventListener('pointerup',bvPick);
+ root.addEventListener('click',bvClick);
+ const mr=$('modalRoot');if(mr){BV.mrDisp=mr.style.display;mr.style.display='none'}
+ bvBar();bvHud()}
+function bvClose(quiet){
+ if(!BV.on&&!BV.root)return;
+ BV.on=false;if(BV.onResize)removeEventListener('resize',BV.onResize);
+ if(BV.scene){BV.scene.traverse(o=>{if(o.geometry&&o.geometry.dispose&&!o.isSprite)o.geometry.dispose()})}
+ if(BV.comp&&BV.comp.dispose)BV.comp.dispose();if(BV.ctl)BV.ctl.dispose();
+ if(BV.root)BV.root.remove();BV.root=null;BV.b=null;BV.scene=null;
+ const mr=$('modalRoot');if(mr)mr.style.display=BV.mrDisp||'';
+ if(!quiet){UI.menu='battle';startModal()}}
+function bvPick(e){if(e.pointerType==='mouse'&&e.button!==0)return;if(BV.pd&&Math.hypot(e.clientX-BV.pd[0],e.clientY-BV.pd[1])>10)return;const b=BV.b,x=e.clientX,y=e.clientY;let best=null,bd=40;
+ b.ships.forEach(s=>{if(!s.alive||s.status!=='active')return;const v=V3(s.pos).project(BV.cam);if(v.z>1)return;const sx=(v.x+1)/2*innerWidth,sy=(1-v.y)/2*innerHeight,d=Math.hypot(sx-x,sy-y);if(d<bd){bd=d;best=s}});
+ if(best){BV.sel=best;bvHud();bvBar()}}
+const BV_ORD=[['charge','Charge'],['assault','Assault'],['circle','Circle'],['strafe','Strafe'],['evade','Evade'],['flank','Flank'],['pursue','Pursue'],['standoff','Standoff'],['focus_fire','Focus fire'],['escort','Escort'],['screen','Screen'],['hold_position','Hold'],['ambush','Ambush'],['board','Board'],['ram','Ram'],['retreat','Retreat'],['repair','Repair'],['hail','Hail'],['surrender','Surrender']];
+const BV_PWR=[['balanced','Balanced'],['max_firepower','Firepower'],['defensive','Defensive'],['max_mobility','Mobility'],['silent_running','Silent'],['emergency_repairs','Repairs'],['emergency_withdrawal','Withdraw']];
+function bvBar(){
+ const sel=BV.sel&&BV.sel.sideId===BV.player?BV.sel:null,scope=sel?'Selected ship':'Whole fleet';
+ $('bvBar').innerHTML=`<div class="bvScope">${scope}${sel?' · <button data-bv="scope">Whole fleet</button>':''}</div><div class="bvRow">${BV_ORD.map(([k,n])=>`<button data-bv="ord" data-v="${k}">${n}</button>`).join('')}</div><div class="bvRow">${BV_PWR.map(([k,n])=>`<button data-bv="pwr" data-v="${k}">${n}</button>`).join('')}</div>`}
+function bvClick(e){const t=e.target.closest('[data-bv]');if(!t)return;const k=t.dataset.bv,v=t.dataset.v,b=BV.b;
+ const mine=b.sides[BV.player].ships.filter(s=>s.alive&&s.status==='active'),tgt=BV.sel&&BV.sel.sideId===BV.player?[BV.sel]:mine;
+ if(k==='ord'){if(v==='surrender'){if(confirm('Surrender this battle?'))b.sides[BV.player].surrendered=true;return}
+  const enemySel=BV.sel&&BV.sel.sideId!==BV.player?BV.sel:null;tgt.forEach(s=>{s.order=v;s.state={engaged:true};if(enemySel){s.target=enemySel;s.tspec=enemySel.id}if(v==='ambush'&&b.env.cloakAllowed!==false)s.cloaked=true});if(v==='focus_fire'||v==='assault')b.sides[BV.player].focus=enemySel;}
+ else if(k==='pwr')tgt.forEach(s=>{s.power=v});
+ else if(k==='scope'){BV.sel=null;bvBar()}
+ else if(k==='spd'){BV.speed=+v;BV.paused=false}
+ else if(k==='pause')BV.paused=!BV.paused;
+ else if(k==='cam')BV.camMode=v;
+ else if(k==='exit'){bvClose()}
+ else if(k==='again'){const sc=BV.scn;bvClose(true);bvOpen(sc,{player:BV.player})}
+ bvHud()}
+function bvHud(){
+ const b=BV.b;if(!b||!$('bvTop'))return;
+ const sideBar=id=>{const S=b.sides[id],tot=S.ships.reduce((a,s)=>a+s.H,0),now=S.ships.filter(s=>s.alive&&s.status==='active').reduce((a,s)=>a+(s.struct+s.armour)/(s.structMax+s.armourMax)*s.H,0),f=window.SFC.effects.factionColours[S.faction]||{primary:'#fff'};
+  return `<div class="bvSide"><b style="color:${f.primary}">${esc(MAJN[S.faction]||S.faction)}</b> <small>${S.ships.filter(s=>s.alive&&s.status==='active').length}/${S.ships.length} · morale ${Math.round(S.morale)}</small><i><u style="width:${Math.round(100*now/Math.max(1e-6,tot))}%;background:${f.primary}"></u></i></div>`};
+ $('bvTop').innerHTML=`<div class="bvSides">${sideBar('A')}${sideBar('B')}</div><div class="bvCtl"><span>${Math.floor(b.t/60)}:${String(Math.floor(b.t%60)).padStart(2,'0')}</span><button data-bv="pause">${BV.paused?'▶':'❚❚'}</button>${[1,2,4].map(x=>`<button data-bv="spd" data-v="${x}" class="${BV.speed===x&&!BV.paused?'on':''}">${x}×</button>`).join('')}<button data-bv="cam" data-v="cinematic" class="${BV.camMode==='cinematic'?'on':''}">Cinematic</button><button data-bv="cam" data-v="orbit" class="${BV.camMode==='orbit'?'on':''}">Free</button><button data-bv="cam" data-v="top" class="${BV.camMode==='top'?'on':''}">Tactical</button>${BV.sel?`<button data-bv="cam" data-v="follow" class="${BV.camMode==='follow'?'on':''}">Follow</button>`:''}<button data-bv="exit">✕</button></div><div class="bvEnv">${esc((window.SFC.balance.environments.environments[b.envId]||{}).description||'')} · ${BV.fps?Math.round(BV.fps)+' fps':''}</div>`;
+ const s=BV.sel;
+ if(s){const sh=s.shield.map((x,i)=>Math.round(100*x/Math.max(1e-6,s.maxShield[i]))),hl=Math.round(100*(s.struct+s.armour)/(s.structMax+s.armourMax));
+  $('bvSel').innerHTML=`<b>${esc(s.name)}</b> <small>${esc(s.gt)} · ${s.status==='active'?esc(s.order.replace('_',' ')):esc(s.status)} · ${esc(s.power.replace('_',' '))}</small><div class="bvBars"><span>Hull ${hl}%</span><span>Shields F${sh[0]} A${sh[1]} P${sh[2]} S${sh[3]} D${sh[4]} V${sh[5]}</span><span>Engines ${Math.round(s.sub.propulsion*100)}% · Sensors ${Math.round(s.sub.sensors*100)}% · Reactor ${Math.round(s.sub.reactor*100)}%</span><span>Crew ${esc(s.crewKey)} · hits ${s.hits}/${s.shots} · kills ${s.kills}</span></div>`;$('bvSel').style.display='block'}
+ else $('bvSel').style.display='none'}
+function bvResult(){
+ const b=BV.b;if(!b)return;const r=SFCE.summary(b),me=BV.player,won=r.winner===me;
+ const line=id=>{const x=r.sides[id];return `<tr><td>${esc(MAJN[b.sides[id].faction]||b.sides[id].faction)}</td><td>${x.survived}</td><td>${x.destroyed}</td><td>${x.escaped}</td><td>${x.captured}</td><td>${x.shots?Math.round(100*x.hits/x.shots):0}%</td></tr>`};
+ $('bvEnd').innerHTML=`<div class="bvCard"><h3>${r.winner==='draw'?'Stalemate':won?'Victory':'Defeat'}</h3><p class="muted">${esc(r.reason)} after ${Math.floor(r.t/60)}m ${Math.round(r.t%60)}s</p><table class="bvT"><tr><th></th><th>Left</th><th>Lost</th><th>Fled</th><th>Taken</th><th>Hit rate</th></tr>${line('A')}${line('B')}</table><p class="muted small">Lowest frame rate this battle: ${BV.minFps<99?Math.round(BV.minFps):'–'} fps</p><button class="btn" data-bv="again">Fight again</button> <button class="btn ghost" data-bv="exit">Back to menu</button></div>`;
+ $('bvEnd').style.display='flex'}
+
+// ---- battle menu: the 40 test scenarios plus a quick skirmish ----
+const BVSK={me:'spy',foe:'atk',size:'medium',env:'deep_space'};
+const BV_FLEET={small:['destroyer','destroyer','cruiser'],medium:['destroyer','destroyer','destroyer','cruiser','cruiser','hcruiser'],large:['frigate','frigate','destroyer','destroyer','destroyer','destroyer','cruiser','cruiser','hcruiser','dread']};
+function bvDesign(D,fac,gt){let best=null;for(const id in D.rigs){const r=D.rigs[id];if(r.f!==fac)continue;if(r.gt===gt){best=+id;break}if(!best&&(r.also||[]).includes(gt))best=+id}return best}
+function bvSkirmish(D){
+ const mk=(fac,side,z)=>{const ships=[];BV_FLEET[BVSK.size].forEach(gt=>{let t=gt;let id=bvDesign(D,fac,t);if(id==null){t='cruiser';id=bvDesign(D,fac,t)}if(id==null)return;const ex=ships.find(x=>x.gameType===t);if(ex)ex.count++;else ships.push({shipId:id,gameType:t,count:1,crew:'regular',power:'balanced',hull:1})});
+  const fp=D.balance.factions.factions[fac]||{};return {side,faction:fac,aiDifficulty:'normal',ships,formation:fp.preferredFormation||'line',startKm:[0,0,z],facing:[0,0,z<0?1:-1],orders:[{atSec:0,order:side==='A'?'charge':(fp.preferredOrders||['charge'])[0]==='ambush'?'charge':(fp.preferredOrders||['charge'])[0],target:'nearest'}]}};
+ return {id:'skirmish',title:'Skirmish',environment:BVSK.env,researchLevels:{weap:3,cons:3,comp:3,energy:3,prop:3,bio:3},sides:[mk(BVSK.me,'A',-14),mk(BVSK.foe,'B',14)],timeLimitSec:900}}
+function battleMenu(back){
+ const D=window.SFC;
+ if(!D){bvEnsure().then(()=>{if(UI.menu==='battle')startModal()}).catch(()=>{});return `<h3>Tactical combat</h3><p class="muted">Loading combat data…</p>${back}`}
+ const envs=Object.keys(D.balance.environments.environments);
+ const grp={};D.scenarios.forEach(s=>{(grp[s.group]=grp[s.group]||[]).push(s)});
+ return `<h3>Tactical combat <small class="muted">beta</small></h3>
+ <p class="muted small">Fight a battle in 3D. Your fleet is the first side. Tap a ship to select it, then give orders to that ship or the whole fleet. The strategic game is unaffected.</p>
+ <h4 class="rh">Quick skirmish</h4>
+ <div class="row c tight">${MAJ.map(k=>`<button class="chip${BVSK.me===k?' on':''}" data-a="bvs" data-f="me" data-v="${k}">${MAJN[k]}</button>`).join('')}</div>
+ <p class="muted small" style="margin:4px 0">against</p>
+ <div class="row c tight">${MAJ.map(k=>`<button class="chip${BVSK.foe===k?' on':''}" data-a="bvs" data-f="foe" data-v="${k}">${MAJN[k]}</button>`).join('')}</div>
+ <div class="row c tight">${['small','medium','large'].map(k=>`<button class="chip${BVSK.size===k?' on':''}" data-a="bvs" data-f="size" data-v="${k}">${k[0].toUpperCase()+k.slice(1)} fleets</button>`).join('')}</div>
+ <div class="row c tight">${envs.map(k=>`<button class="chip${BVSK.env===k?' on':''}" data-a="bvs" data-f="env" data-v="${k}">${k.replace(/_/g,' ')}</button>`).join('')}</div>
+ <button class="btn wide" data-a="bvgo" data-v="skirmish">Start skirmish</button>
+ <h4 class="rh">Test scenarios</h4>
+ ${Object.entries(grp).map(([g,L])=>`<details><summary>${g[0].toUpperCase()+g.slice(1)} (${L.length})</summary>${L.map(s=>`<button class="btn wide ghost" data-a="bvgo" data-v="${s.id}">${esc(s.title)} <small>${esc(s.environment.replace(/_/g,' '))}</small></button>`).join('')}</details>`).join('')}
+ ${back}`}
+
 function syncLandmarks(){if(!G.ok)return;G.lm=G.lm||new Map();const want=new Set();
  S.systems.forEach(t=>{if(!t.ring||!explored(key(t.x,t.y)))return;const id='r'+t.id;let o=G.lm.get(id);
   if(!o){const src=getModel(157);if(!src)return;const g=src.clone(true),w=new T.Group(),tilt=new T.Group();g.scale.multiplyScalar(.94);tilt.add(g);tilt.rotation.x=.32;tilt.rotation.z=-.18;w.add(tilt);
@@ -3145,10 +3368,11 @@ function startModal(){if(UI.diff===undefined)Object.assign(UI,{diff:'normal',civ
   :`<h3>Play online</h3><p class="muted">Connecting to the game server…</p><p class="muted small">If this doesn't change, online play isn't available in this view. Open the game in the Claude app while signed in, or host it with a Firebase config.</p>${back}`;
  else if(UI.menu==='codex')body=codexHtml()+back;
  else if(UI.menu==='ships')body=shipsHtml();
+ else if(UI.menu==='battle')body=battleMenu(back);
  else if(UI.menu==='rules')body=rulesHtml();
  else if(UI.menu==='book'||UI.menu==='how')body=bookHtml();
  else if(UI.menu==='how_old')body=`<h3>How to play</h3><p class="muted"><b>Galaxy</b>: drag to pan, pinch to zoom, twist two fingers to turn the map a quarter-turn either way, tap a star. The crosshair button re-centres and straightens the view. Command fleets from the panel. <b>Worlds</b>: assign workers, power buildings and manage build queues. <b>Research</b>: split funding across five fields. <b>Intel</b>: spy budget and operations. <b>Diplomacy</b>: war, peace, treaties and gifts. Each race has its own victory (see the trophy). Meeting a new race opens a first-contact channel. Every minor race has a special building you can construct once they belong to you; some boost that world, others your whole empire. Worlds must grow enough food or they starve; surplus feeds hungry worlds and can be exported through trade agreements. Low morale cuts output and can cause riots or rebellions; fleets gain experience in battle. Each major race has unique buildings and a great monument. Minor races may be pre-spaceflight (make first contact with them first), planet-bound or spacefaring. Rare events such as comet strikes and solar flares can change everything. Battles and invasions only happen between empires at war. Planets stay unidentified until one of your ships visits their sector, and you only meet other races when your ships meet theirs or reach their worlds. To move, pick ships, tap Set course, tap a sector (tap again elsewhere to change it); the route is coloured by turn (green 1, yellow 2, amber 3, red 4+) and you can add waypoints. Routes avoid nebulae, neutron stars and black holes where they can; study them from a neighbouring sector for research. Rare wormholes lead elsewhere in the galaxy. Split and merge ships into fleets as you like; a fleet moves at the speed and range of its slowest ship. Shadow Raiders can cloak but must decloak to fire, and cannot fire on the turn they decloak. Computers research (level 3+) gives a chance to detect cloaked fleets near your ships and worlds. Colony ships settle empty worlds when ordered to colonise; troop transports invade. Win by holding 75% of habitable worlds or eliminating every rival. Online, everyone plays the same turn at once and it runs when all are ready. In Diplomacy, the <b>Covert channel</b> lets you send private messages to other human commanders to arrange secret alliances, joint strikes or betrayals. The game does not enforce these deals, and rivals with strong intelligence (especially the Poonellers) sometimes intercept them.</p><h3>Structures</h3><p>Each worker needs a post. Basic structures (farms, factories, labs, power and intel centres, named in your own people's style) add 4 posts per level and a small bonus. Warships need a <b>Shipyard</b>; capital ships need an <b>Advanced Shipyard</b>. Construction ships build <b>Outposts</b> and <b>Starbases</b> that extend your supply range, see far, defend their sector and resupply fleets.</p><h3>Battles</h3><p>Each armed fleet has a battle stance (Assault, Charge, Evade or Retreat) and a target priority. Shields absorb hits first and recharge after each battle; hull damage stays until repaired at a Shipyard world or a Starbase. Troops can only land once a world's orbital defences are knocked down.</p><h3>Fleet orders</h3><p>Every fleet can carry a standing order: <b>Avoid</b> (try to slip past hostile ships), <b>Intercept</b> (pounce on hostile ships that come close), <b>Raid</b> (plunder rival trade lanes, which needs Computers 3) or <b>Train</b> (drills that raise experience while holding). Plot a course and press <b>Patrol</b> to fly it back and forth; patrols work with Avoid or Intercept.</p><h3>PC controls</h3><div class="keys"><kbd>1–6</kbd><span>Galaxy, Worlds, Research, Intel, Diplomacy, Fleets</span><kbd>Enter</kbd><span>End turn</span><kbd>Esc</kbd><span>Close a window, cancel a move or deselect</span><kbd>WASD / arrows</kbd><span>Pan the map</span><kbd>+ / − / wheel</kbd><span>Zoom</span><kbd>H</kbd><span>Centre on your capital</span><kbd>Right-click</kbd><span>Cancel a move or deselect</span><kbd>Hover</kbd><span>System details, and travel time while moving a fleet</span></div>${back}`;
- else body=`${MP.on&&MP.canon&&MP.meta.status==='playing'?`<button class="btn pri wide" data-a="mpback">Return to game <small>Online · ${esc(MP.code)} · turn ${MP.turn}</small></button>`:''}${sv&&!sv.over?`<button class="btn ${MP.on&&MP.canon?'':'pri '}wide" data-a="continue">Continue campaign <small>Turn ${sv.turn} · ${EMP[sv.player].name}</small></button>`:''}<button class="btn wide${sv&&!sv.over?'':' pri'}" data-a="newcamp">New campaign <small>Solo against the computer</small></button><button class="btn wide" data-a="menu" data-m="online">Multiplayer <small>Host or join friends online</small></button><button class="btn wide" data-a="saves">Saved games <small>Load a saved campaign or a save file</small></button><button class="btn wide" data-a="book">Rule book <small>The Commander’s Handbook: how to play</small></button><button class="btn wide ghost" data-a="menu" data-m="codex">Minor race codex <small>Backstories, alignments and greetings</small></button><button class="btn wide ghost" data-a="menu" data-m="ships">Starship registry <small>Every class, its stats and requirements</small></button><button class="btn wide ghost" data-a="lay">Interface: ${LAYS[UI.layout]}${UI.layout==='auto'?` (${isPC()?'PC':'Phone'})`:''} <small>Tap to switch between PC and phone layouts</small></button>`;
+ else body=`${MP.on&&MP.canon&&MP.meta.status==='playing'?`<button class="btn pri wide" data-a="mpback">Return to game <small>Online · ${esc(MP.code)} · turn ${MP.turn}</small></button>`:''}${sv&&!sv.over?`<button class="btn ${MP.on&&MP.canon?'':'pri '}wide" data-a="continue">Continue campaign <small>Turn ${sv.turn} · ${EMP[sv.player].name}</small></button>`:''}<button class="btn wide${sv&&!sv.over?'':' pri'}" data-a="newcamp">New campaign <small>Solo against the computer</small></button><button class="btn wide" data-a="menu" data-m="online">Multiplayer <small>Host or join friends online</small></button><button class="btn wide" data-a="saves">Saved games <small>Load a saved campaign or a save file</small></button><button class="btn wide" data-a="book">Rule book <small>The Commander’s Handbook: how to play</small></button><button class="btn wide ghost" data-a="menu" data-m="codex">Minor race codex <small>Backstories, alignments and greetings</small></button><button class="btn wide ghost" data-a="menu" data-m="ships">Starship registry <small>Every class, its stats and requirements</small></button><button class="btn wide ghost" data-a="menu" data-m="battle">Tactical combat <small>Beta · fight a 3D fleet battle</small></button><button class="btn wide ghost" data-a="lay">Interface: ${LAYS[UI.layout]}${UI.layout==='auto'?` (${isPC()?'PC':'Phone'})`:''} <small>Tap to switch between PC and phone layouts</small></button>`;
  modal(UI.menu==='solo'||UI.menu==='book'||UI.menu==='how'||UI.menu==='ships'?`<div class="menu cfgm">${body}</div>`:`<div class="logo"><span>Starfall</span><em>Accord</em></div><p class="tag">Five empires. One galaxy. Every turn counts.</p><div class="menu">${body}</div>`,'titleM','title');
  if(UI.menu==='ships')setTimeout(regMount,30);else if(RV.on)regClose();
  if(UI.menu==='online'&&/^[A-Z]{4}$/.test(h))setTimeout(()=>$('nm')&&$('nm').focus(),50);
@@ -3198,6 +3422,8 @@ document.addEventListener('click',ev=>{
   case'newcamp':UI.menu='solo';UI.step=0;return startModal();
   case'ship3d':{ship3d(b.dataset.t,+b.dataset.e);return}
   case'shn':{regStep(+b.dataset.v);return}
+  case'bvs':{BVSK[b.dataset.f]=b.dataset.v;return startModal()}
+  case'bvgo':{const D=window.SFC;if(!D)return;const sc=b.dataset.v==='skirmish'?bvSkirmish(D):D.scenarios.find(x=>x.id===b.dataset.v);if(sc)bvOpen(sc,{player:'A'}).catch(e=>{alert('The battle could not start: '+(e&&e.message||e));bvClose(true)});return}
   case'shr':{UI.shr=b.dataset.v;UI.shi=0;const sc=document.querySelector('.menu');const y=sc?sc.scrollTop:0;startModal();const s2=document.querySelector('.menu');if(s2)s2.scrollTop=y;return}
   case'cxf':{UI.cxf=b.dataset.v;const sc=document.querySelector('.modal .mbox');const y=sc?sc.scrollTop:0;startModal();const s2=document.querySelector('.modal .mbox');if(s2)s2.scrollTop=y;return}
   case'opt':UI[b.dataset.k]=b.dataset.v;if(UI.menu==='solo'&&selIn(b))return;return startModal();
