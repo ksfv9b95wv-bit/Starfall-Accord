@@ -350,6 +350,9 @@ html.pc .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size
 .bvBars{display:flex;flex-direction:column;gap:2px;margin-top:4px;color:#b8c6e8}
 #bvBar{position:absolute;left:0;right:0;bottom:0;padding:6px 8px calc(env(safe-area-inset-bottom) + 8px);background:linear-gradient(#05091400,#050914ee 30%);pointer-events:auto}
 .bvScope{font-size:12px;color:#9fb0d8;margin:0 4px 4px}.bvRow{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}.bvRow::-webkit-scrollbar{display:none}
+.menu:not(.cfgm){max-height:76vh}.menu:not(.cfgm)>.btn.wide{min-height:46px;margin-top:6px;padding-top:6px;padding-bottom:6px}.menu:not(.cfgm)>.btn.wide:first-child{margin-top:0}
+.qn{color:var(--acc,#7fd6ff);font-weight:800}
+.mlay{display:block;margin:6px auto 0;background:none;border:0;color:var(--mut,#9fb0d0);font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px}
 .cmp .cmpH{font-size:12px;color:var(--mut,#9fb0d0);margin:8px 0 3px;text-transform:uppercase;letter-spacing:.05em}.cmpR{display:grid;grid-template-columns:22px 1fr 46px;align-items:center;gap:8px;margin:2px 0;font-size:13px}.cmpR i{height:8px;border-radius:5px;background:#ffffff14;overflow:hidden;display:block}.cmpR i u{display:block;height:100%}.cmpR b{text-align:right}.crest.sm{width:20px;height:20px}
 .bvTH{font-weight:700;font-size:14px;margin:2px 2px 4px;color:#e8eefc}.bvRep,.bvTurnLine{font-size:12.5px;color:#c9d4ee;margin:0 2px 6px}
 .bvCards{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}
@@ -623,7 +626,9 @@ const CAFF={Military:'atk',Economy:'cr',Science:'dip',Industry:'ord',Intelligenc
 const DIPP=1.8;// few minors naturally favour the Benjinas (Federation analogue)
 // who each minor race favours: by its character, but shared out so every major is the first choice of an equal number (21 of 105)
 // and the second choice of an equal number. Same result on every device (no randomness).
-let ALT=null;function alTable(){if(ALT)return ALT;const N=MCAT.length,cap=Math.ceil(N/MAJ.length),sc=MCAT.map((c,i)=>{const L=LORE[c.race]||{trait:'scholarly'},o={};
+let ALT=null;// Seeded game RNG: turn simulation draws from S.rs, so a saved game continues identically and battles replay exactly. Older saves gain a seed on first use.
+let GEN=0;function grand(){if(!S||GEN)return Math.random();if(S.rs==null)S.rs=(Math.random()*4294967296)>>>0;let t=S.rs=(S.rs+0x6D2B79F5)>>>0;t=Math.imul(t^t>>>15,1|t);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+function alTable(){if(ALT)return ALT;const N=MCAT.length,cap=Math.ceil(N/MAJ.length),sc=MCAT.map((c,i)=>{const L=LORE[c.race]||{trait:'scholarly'},o={};
   MAJ.forEach((k,j)=>o[k]=(TAFF[L.trait][k]||0)+(CAFF[c.c]===k?(k==='spy'?2.2:1):0)+(L.ov===k?3:0)+hs('al'+i+'_'+j)*.3);return o});
  const deal=(skip)=>{const out=Array(N).fill(null),n={};MAJ.forEach(k=>n[k]=0);const all=[];sc.forEach((o,i)=>MAJ.forEach(k=>{if(!skip||skip[i]!==k)all.push([o[k],i,k])}));
   all.sort((a,b)=>b[0]-a[0]||a[1]-b[1]);for(const[,i,k]of all)if(out[i]==null&&n[k]<cap){out[i]=k;n[k]++}return out};
@@ -799,9 +804,9 @@ function tfNext(s,e){if(!e)return null;if(s.planets&&s.planets.some(p=>!p.r&&p.m
 function stations(){S.bases=S.bases||[];S.bases.forEach(b=>{const e=S.empires[b.owner];b.defMax=Math.round((b.lvl>1?80:30)*hpM(e)*(b.mk2?1.7:1));b.def=Math.min(b.defMax,(b.def||0)+(b.lvl>1?6:3)*(b.mk2?1.5:1))});
  S.fleets.forEach(f=>{if(!f.mk||!f.ships.cship||f.dest)return;f.mk=0;const b=baseAt(f.x,f.y),e=S.empires[f.owner];if(hazAt(f.x,f.y))return;
   if(b){if(b.owner!==f.owner)return;if(b.lvl>1||b.lvl===1&&stMk2(e)&&!b.mk2&&f.mk2){if(b.mk2||!stMk2(e))return;b.mk2=1;f.ships.cship--;note(f.owner,`Our ${b.lvl>1?'Starbase':'Outpost'} at ${where(f.x,f.y,f.owner)} has been refitted to Mark II: tougher and with longer range.`,'col',f.x,f.y);return}b.lvl=2;f.ships.cship--;note(f.owner,`Our Outpost at ${where(f.x,f.y,f.owner)} has been upgraded to a Starbase.`,'col',f.x,f.y);return}
-  if(!inRange(f.owner,f.x,f.y,1))return;S.bases.push({id:'b'+S.turn+'_'+Math.random().toString(36).slice(2,7),x:f.x,y:f.y,owner:f.owner,lvl:1,def:10,defMax:30});f.ships.cship--;note(f.owner,`An Outpost now flies our flag at ${where(f.x,f.y,f.owner)}. Supply range and sensors extend from it.`,'col',f.x,f.y)});
+  if(!inRange(f.owner,f.x,f.y,1))return;S.bases.push({id:'b'+S.turn+'_'+grand().toString(36).slice(2,7),x:f.x,y:f.y,owner:f.owner,lvl:1,def:10,defMax:30});f.ships.cship--;note(f.owner,`An Outpost now flies our flag at ${where(f.x,f.y,f.owner)}. Supply range and sensors extend from it.`,'col',f.x,f.y)});
  S.fleets=S.fleets.filter(f=>Object.values(f.ships).some(v=>v>0))}
-function spires(){const sp=S.systems.filter(s=>s.owner>=0&&bOn(s,'spire'));if(!sp.length)return;S.fleets.forEach(f=>{const s=sp.find(s=>atWar(s.owner,f.owner)&&cheb(s.x,s.y,f.x,f.y)<=2);if(!s||Math.random()>.2)return;
+function spires(){const sp=S.systems.filter(s=>s.owner>=0&&bOn(s,'spire'));if(!sp.length)return;S.fleets.forEach(f=>{const s=sp.find(s=>atWar(s.owner,f.owner)&&cheb(s.x,s.y,f.x,f.y)<=2);if(!s||grand()>.2)return;
  const pv=f.path&&f.path.length>1?f.path[f.path.length-2]:null,dx=Math.sign(f.x-s.x)||1,dy=Math.sign(f.y-s.y)||1,nx=pv?pv.x:clamp(f.x+dx,0,W-1),ny=pv?pv.y:clamp(f.y+dy,0,H-1);if(hazAt(nx,ny))return;
  f.x=nx;f.y=ny;f.dest=null;f.route=[];f.patrol=false;note(f.owner,`Panic! The crews of ${f.name} broke and fled from the Dread Spire at ${where(s.x,s.y,f.owner)}.`,'war',f.x,f.y);note(s.owner,`Our Dread Spire at ${s.name} terrified a ${S.empires[f.owner].short} fleet into retreat.`,'battle',f.x,f.y)})}
 function terraform(){S.fleets.forEach(f=>{const n=f.ships.terra;if(!n||f.dest)return;if(!S.empires[f.owner].ai&&!f.tform)return;const s=sysAt(f.x,f.y),e=S.empires[f.owner];if(!s||s.owner!==f.owner)return;const nx=tfNext(s,e);if(!nx){s.tf=0;f.tform=0;return}
@@ -813,16 +818,16 @@ function terraform(){S.fleets.forEach(f=>{const n=f.ships.terra;if(!n||f.dest)re
 const ANOMK=['derelict','ruins','asteroids','beacon','rift','derelict','ruins','gravwell','minefield'],ANOM={gravwell:{n:'Gravitational eddy',d:'A knot of crushed space that can drag a ship to its death.',bad:1,esc:.2},minefield:{n:'Abandoned minefield',d:'Ancient automated mines, still armed.',bad:1,esc:.35},derelict:{n:'Derelict starship',d:'A drifting hulk. Salvage crews could make it fly again.'},ruins:{n:'Ancient ruins',d:'Remains of a vanished civilisation, rich with knowledge.'},asteroids:{n:'Rich asteroid field',d:'Ore-laden rocks worth a fortune.'},beacon:{n:'Ancient beacon',d:'A navigation beacon that still broadcasts star charts.'},rift:{n:'Spatial rift',d:'Unstable space that tears at hulls.',bad:1,esc:.3}};
 const RANKN=['Green','Regular','Veteran','Elite'],anomKnown=(a,id)=>!!(a.scan&&a.scan[id]);
 function anomScan(){(S.anom||[]).forEach(a=>{if(a.done)return;S.fleets.forEach(f=>{if(!count(f)||cheb(f.x,f.y,a.x,a.y)!==1||anomKnown(a,f.owner))return;(a.scan=a.scan||{})[f.owner]=1;const A=ANOM[a.k];note(f.owner,`${f.name||'Our fleet'} scanned the anomaly at ${where(a.x,a.y,f.owner)}: ${A.n}. ${A.bad?'Dangerous to enter.':'Safe to investigate.'}`,'event',a.x,a.y)})})}
-function loseShip(f){const ts=Object.keys(f.ships).filter(t=>f.ships[t]>0).sort((x,y)=>SHIPS[x].cost-SHIPS[y].cost);if(!ts.length)return'';const t=ts[Math.floor(Math.random()*ts.length)];f.ships[t]--;if(!f.ships[t])delete f.ships[t];return SHIPS[t].name}
+function loseShip(f){const ts=Object.keys(f.ships).filter(t=>f.ships[t]>0).sort((x,y)=>SHIPS[x].cost-SHIPS[y].cost);if(!ts.length)return'';const t=ts[Math.floor(grand()*ts.length)];f.ships[t]--;if(!f.ships[t])delete f.ships[t];return SHIPS[t].name}
 function anomalies(){anomScan();(S.anom||[]).forEach(a=>{if(a.done)return;const f=S.fleets.find(f=>f.x===a.x&&f.y===a.y&&count(f)>0);if(!f)return;a.done=true;const e=S.empires[f.owner],id=f.owner;let m='';
  if(a.k==='derelict'){f.ships.frigate=(f.ships.frigate||0)+1;m='Our crews salvaged a derelict starship and added it to the fleet.'}
- else if(a.k==='ruins'){const fs=Object.keys(TECH),fd=fs[Math.floor(Math.random()*fs.length)],v=80+Math.round(Math.random()*90);e.rp[fd]+=v;m=`Ancient ruins yielded secrets: +${v} ${TECH[fd]} research.`}
- else if(a.k==='asteroids'){const v=90+Math.round(Math.random()*110);e.credits+=v;m=`We mined a rich asteroid field for ${v} credits.`}
+ else if(a.k==='ruins'){const fs=Object.keys(TECH),fd=fs[Math.floor(grand()*fs.length)],v=80+Math.round(grand()*90);e.rp[fd]+=v;m=`Ancient ruins yielded secrets: +${v} ${TECH[fd]} research.`}
+ else if(a.k==='asteroids'){const v=90+Math.round(grand()*110);e.credits+=v;m=`We mined a rich asteroid field for ${v} credits.`}
  else if(a.k==='beacon'){const ex=S.exp[id]||(S.exp[id]={});for(let i=a.x-5;i<=a.x+5;i++)for(let j=a.y-4;j<=a.y+4;j++)if(i>=0&&j>=0&&i<W&&j<H&&cheb(a.x,a.y,i,j)<=4)ex[key(i,j)]=1;m='An ancient beacon gave us star charts of the surrounding space.'}
- else{const A=ANOM[a.k],rk=RKL(f.xp||0),pe=Math.min(.9,A.esc+.15*rk+(anomKnown(a,id)?.1:0));if(Math.random()<pe){f.wear=Math.min(.8,(f.wear||0)+.05);f.xp=Math.min(100,(f.xp||0)+5);m=`Our ${RANKN[rk].toLowerCase()} crew steered clear with only scrapes${pe<.5?', against the odds':''}. The experience will serve them well.`}
+ else{const A=ANOM[a.k],rk=RKL(f.xp||0),pe=Math.min(.9,A.esc+.15*rk+(anomKnown(a,id)?.1:0));if(grand()<pe){f.wear=Math.min(.8,(f.wear||0)+.05);f.xp=Math.min(100,(f.xp||0)+5);m=`Our ${RANKN[rk].toLowerCase()} crew steered clear with only scrapes${pe<.5?', against the odds':''}. The experience will serve them well.`}
   else if(a.k==='rift'){f.wear=Math.min(.8,(f.wear||0)+.3);m=`The rift battered our ships (escape chance was ${Math.round(pe*100)}%). They need repairs.`}
   else if(a.k==='gravwell'){const l=loseShip(f);f.wear=Math.min(.8,(f.wear||0)+.2);m=`The eddy dragged ${l?'a '+l:'a ship'} to its destruction (escape chance was ${Math.round(pe*100)}%). The rest limped clear.`}
-  else{const l1=loseShip(f),l2=count(f)>1&&Math.random()<.5?loseShip(f):'';f.wear=Math.min(.8,(f.wear||0)+.2);m=`Mines tore into the fleet: lost ${[l1,l2].filter(Boolean).join(' and ')||'no ships but took damage'} (escape chance was ${Math.round(pe*100)}%).`}
+  else{const l1=loseShip(f),l2=count(f)>1&&grand()<.5?loseShip(f):'';f.wear=Math.min(.8,(f.wear||0)+.2);m=`Mines tore into the fleet: lost ${[l1,l2].filter(Boolean).join(' and ')||'no ships but took damage'} (escape chance was ${Math.round(pe*100)}%).`}
   if(!count(f))S.fleets=S.fleets.filter(x=>x!==f)}
  note(id,`${ANOM[a.k].n} at ${where(a.x,a.y,id)}: ${m}`,'event',a.x,a.y)})}
 const RSF={"ord":{"scout":{"c":0.96,"h":1.6,"s":0.9,"a":0.92,"d":0.89},"colony":{"c":1.16,"h":1.67,"s":0.89,"a":1,"d":0.89},"troop":{"c":1.06,"h":1.68,"s":0.9,"a":1,"d":0.89},"frigate":{"c":0.89,"h":1.74,"s":0.82,"a":1.24,"d":0.8},"destroyer":{"c":1.03,"h":1.79,"s":0.92,"a":1.31,"d":0.92},"cruiser":{"c":0.98,"h":1.64,"s":0.87,"a":0.93,"d":0.82},"cruiser2":{"c":0.9,"h":1.62,"s":0.85,"a":0.83,"d":0.79},"strike":{"c":0.88,"h":1.61,"s":0.82,"a":0.84,"d":0.74},"strike2":{"c":0.93,"h":1.63,"s":0.86,"a":0.93,"d":0.87},"hcruiser":{"c":1.07,"h":1.92,"s":0.91,"a":0.95,"d":0.87},"command2":{"c":1.1,"h":1.91,"s":0.93,"a":1.05,"d":0.93},"dread":{"c":0.99,"h":1.84,"s":0.87,"a":0.97,"d":0.87}},"dip":{"scout":{"c":1.2,"h":1.01,"s":1.24,"a":0.9,"d":0.89},"colony":{"c":1.16,"h":1.02,"s":1.25,"a":1,"d":0.89},"troop":{"c":1.18,"h":1.03,"s":1.24,"a":1,"d":0.89},"frigate":{"c":1.25,"h":1.08,"s":1.29,"a":0.73,"d":0.89},"destroyer":{"c":1.0,"h":0.97,"s":1.17,"a":0.52,"d":0.76},"cruiser":{"c":1.07,"h":0.93,"s":1.15,"a":0.81,"d":0.82},"cruiser2":{"c":1.01,"h":0.93,"s":1.14,"a":0.72,"d":0.79},"strike":{"c":1.29,"h":1.05,"s":1.34,"a":0.99,"d":0.95},"strike2":{"c":1.14,"h":1.03,"s":1.28,"a":0.83,"d":0.81},"hcruiser":{"c":0.85,"h":0.87,"s":1.07,"a":0.5,"d":0.58},"command2":{"c":0.76,"h":0.85,"s":1.04,"a":0.5,"d":0.56},"dread":{"c":1.18,"h":1.01,"s":1.32,"a":0.78,"d":0.87}},"cr":{"scout":{"c":1.05,"h":0.8,"s":1.07,"a":1.19,"d":1.07},"colony":{"c":0.99,"h":0.83,"s":1.07,"a":1,"d":1.07},"troop":{"c":1.03,"h":0.84,"s":1.07,"a":1,"d":1.07},"frigate":{"c":1.08,"h":0.61,"s":1.12,"a":0.93,"d":1.07},"destroyer":{"c":0.88,"h":0.58,"s":1.0,"a":0.69,"d":0.91},"cruiser":{"c":1.07,"h":0.79,"s":1.1,"a":1.27,"d":1.12},"cruiser2":{"c":1.32,"h":0.84,"s":1.19,"a":1.66,"d":1.37},"strike":{"c":1.01,"h":0.76,"s":1.06,"a":1.18,"d":1.01},"strike2":{"c":1.11,"h":0.78,"s":1.1,"a":1.26,"d":1.11},"hcruiser":{"c":1.25,"h":0.75,"s":1.19,"a":1.41,"d":1.3},"command2":{"c":1.19,"h":0.75,"s":1.17,"a":1.26,"d":1.17},"dread":{"c":1.07,"h":0.72,"s":1.09,"a":1.16,"d":1.09}},"atk":{"scout":{"c":0.92,"h":0.8,"s":0.9,"a":1.05,"d":1.25},"colony":{"c":0.84,"h":0.65,"s":0.89,"a":1,"d":1.25},"troop":{"c":0.87,"h":0.6,"s":0.9,"a":1,"d":1.25},"frigate":{"c":0.86,"h":0.78,"s":0.82,"a":1.35,"d":1.25},"destroyer":{"c":1.07,"h":0.83,"s":0.92,"a":1.49,"d":1.37},"cruiser":{"c":0.99,"h":0.85,"s":0.96,"a":1.11,"d":1.31},"cruiser2":{"c":0.94,"h":0.84,"s":0.92,"a":1.01,"d":1.2},"strike":{"c":1.0,"h":0.81,"s":0.89,"a":1.15,"d":1.47},"strike2":{"c":0.95,"h":0.78,"s":0.86,"a":1.05,"d":1.29},"hcruiser":{"c":0.95,"h":0.73,"s":0.86,"a":1.2,"d":1.32},"command2":{"c":1.04,"h":0.75,"s":0.88,"a":1.25,"d":1.37},"dread":{"c":0.93,"h":0.72,"s":0.82,"a":1.15,"d":1.27}},"spy":{"scout":{"c":0.87,"h":0.8,"s":0.9,"a":0.94,"d":0.89},"colony":{"c":0.86,"h":0.83,"s":0.89,"a":1,"d":0.89},"troop":{"c":0.87,"h":0.84,"s":0.9,"a":1,"d":0.89},"frigate":{"c":0.92,"h":0.78,"s":0.94,"a":0.76,"d":0.98},"destroyer":{"c":1.02,"h":0.83,"s":1.0,"a":1.0,"d":1.03},"cruiser":{"c":0.88,"h":0.79,"s":0.93,"a":0.88,"d":0.93},"cruiser2":{"c":0.82,"h":0.78,"s":0.9,"a":0.78,"d":0.86},"strike":{"c":0.82,"h":0.76,"s":0.89,"a":0.85,"d":0.84},"strike2":{"c":0.86,"h":0.78,"s":0.91,"a":0.94,"d":0.92},"hcruiser":{"c":0.89,"h":0.73,"s":0.97,"a":0.95,"d":0.94},"command2":{"c":0.92,"h":0.75,"s":0.98,"a":1.01,"d":0.98},"dread":{"c":0.83,"h":0.72,"s":0.91,"a":0.94,"d":0.91}}},RSF1={c:1,h:1,s:1,a:1,d:1},rsf=(t,e)=>((RSF[(e||{}).trait]||{})[t])||RSF1;// per-race ship factors from shiplist.sst (race value / five-race mean)
@@ -883,16 +888,16 @@ function planRoute(f,pts){const sp=fleetSpeed(f),res=[];let cx=f.x,cy=f.y,t=1,re
  for(const p of pts){for(const c of pathTo(cx,cy,p.x,p.y)){if(rem<=0){t++;rem=sp}rem--;res.push({x:c.x,y:c.y,turn:t});const z=hazAt(c.x,c.y);if(z&&z.k==='nebula')rem=0;cx=c.x;cy=c.y}}
  return res}
 const routeOf=f=>f.dest?[f.dest,...(f.route||[])]:[];
-function hazEffect(f,z){const Dm=HAZ[z.k].dmg;if(Dm){const tot=count(f);if(!tot)return;let hit=0,lost=0;for(const t in f.ships){const n=f.ships[t];for(let i=0;i<n;i++)if(Math.random()<Dm){if((f.wear||0)>=.5&&Math.random()<.5||Math.random()<.2){f.ships[t]--;lost++}else hit++}}if(hit)f.wear=Math.min(.9,(f.wear||0)+.35*hit/tot);if(hit||lost)note(f.owner,`${f.name||'A fleet'} was battered by a ${HAZ[z.k].n.toLowerCase()}${hit?`: ${hit} ship${hit>1?'s':''} damaged`:''}${lost?`${hit?',':':'} ${lost} destroyed`:''}.`,'war',z.x,z.y);return}const L=HAZ[z.k].loss;if(!L)return;let lost=0;for(const t in f.ships){const n=f.ships[t];for(let i=0;i<n;i++)if(Math.random()<L){f.ships[t]--;lost++}}
+function hazEffect(f,z){const Dm=HAZ[z.k].dmg;if(Dm){const tot=count(f);if(!tot)return;let hit=0,lost=0;for(const t in f.ships){const n=f.ships[t];for(let i=0;i<n;i++)if(grand()<Dm){if((f.wear||0)>=.5&&grand()<.5||grand()<.2){f.ships[t]--;lost++}else hit++}}if(hit)f.wear=Math.min(.9,(f.wear||0)+.35*hit/tot);if(hit||lost)note(f.owner,`${f.name||'A fleet'} was battered by a ${HAZ[z.k].n.toLowerCase()}${hit?`: ${hit} ship${hit>1?'s':''} damaged`:''}${lost?`${hit?',':':'} ${lost} destroyed`:''}.`,'war',z.x,z.y);return}const L=HAZ[z.k].loss;if(!L)return;let lost=0;for(const t in f.ships){const n=f.ships[t];for(let i=0;i<n;i++)if(grand()<L){f.ships[t]--;lost++}}
  if(lost)note(f.owner,`${f.name||'A fleet'} crossed a ${HAZ[z.k].n.toLowerCase()} and lost ${lost} ship${lost>1?'s':''}.`,'war',z.x,z.y)}
 function spawnWorm(){const free=(x,y)=>!sysAt(x,y)&&!hazAt(x,y)&&!wormAt(x,y)&&spaced(x,y);for(let t=0;t<200;t++){const a={x:rnd(W),y:rnd(H)},b={x:rnd(W),y:rnd(H)};if(!free(a.x,a.y)||!free(b.x,b.y)||cheb(a.x,a.y,b.x,b.y)<Math.max(5,Math.floor(W/2)))continue;
-  const r=Math.random(),kind=r<.1?'stable':r<.4?'temp':'dead',w={id:'w'+S.turn+'_'+rnd(1e6),a,b:kind==='dead'?null:b,kind,until:kind==='stable'?1e9:kind==='temp'?S.turn+15+rnd(21):S.turn+20+rnd(31)};(S.worm=S.worm||[]).push(w);humansAll().forEach(h2=>{if(seen(h2.id,a.x,a.y))note(h2.id,'Sensors detect a wormhole opening. Where it leads, if anywhere, is unknown. A scout could launch a probe.','event',a.x,a.y)});return}}
+  const r=grand(),kind=r<.1?'stable':r<.4?'temp':'dead',w={id:'w'+S.turn+'_'+rnd(1e6),a,b:kind==='dead'?null:b,kind,until:kind==='stable'?1e9:kind==='temp'?S.turn+15+rnd(21):S.turn+20+rnd(31)};(S.worm=S.worm||[]).push(w);humansAll().forEach(h2=>{if(seen(h2.id,a.x,a.y))note(h2.id,'Sensors detect a wormhole opening. Where it leads, if anywhere, is unknown. A scout could launch a probe.','event',a.x,a.y)});return}}
 function wormOrders(){S.fleets.forEach(f=>{const wm=wormAt(f.x,f.y);if(!wm||f.dest){f.probe=0;f.wenter=0;return}const e=S.empires[f.owner];e.wk=e.wk||{};
  if(f.probe&&f.ships.scout){f.probe=0;const r=wm.to?'leads':'nowhere';e.wk[wm.w.id]=r;note(f.owner,r==='leads'?`Our probe passed through the wormhole at ${where(f.x,f.y,f.owner)} and reached open space beyond. It leads somewhere, but the probe cannot tell whether the passage will last.`:`Our probe entered the wormhole at ${where(f.x,f.y,f.owner)} and was crushed against a dead end. It leads nowhere.`,'event',f.x,f.y)}
  if(f.wenter){f.wenter=0;if(wm.to){const fx=f.x,fy=f.y;f.x=wm.to.x;f.y=wm.to.y;(f.path=f.path||[]).push({x:f.x,y:f.y});f.route=[];f.patrol=false;e.wk[wm.w.id]='leads';(S.exp[f.owner]||{})[key(f.x,f.y)]=1;note(f.owner,`${f.name||'A fleet'} plunged into the wormhole at ${where(fx,fy,f.owner)} and emerged in ${where(f.x,f.y,f.owner)}.`,'event',f.x,f.y)}
-  else if(Math.random()<.08){e.wk[wm.w.id]='nowhere';for(const t in f.ships)f.ships[t]=0;note(f.owner,`${f.name||'A fleet'} entered the wormhole at ${where(f.x,f.y,f.owner)} and was torn apart against a dead end. All hands lost.`,'war',f.x,f.y)}
+  else if(grand()<.08){e.wk[wm.w.id]='nowhere';for(const t in f.ships)f.ships[t]=0;note(f.owner,`${f.name||'A fleet'} entered the wormhole at ${where(f.x,f.y,f.owner)} and was torn apart against a dead end. All hands lost.`,'war',f.x,f.y)}
   else{f.wear=Math.min(.9,(f.wear||0)+.25);e.wk[wm.w.id]='nowhere';note(f.owner,`${f.name||'A fleet'} entered the wormhole at ${where(f.x,f.y,f.owner)}, found a dead end and was thrown back out, battered.`,'event',f.x,f.y)}}})}
-function wormTick(){S.fleets=S.fleets.filter(f=>count(f)>0);const was=S.worm||[];S.worm=was.filter(w=>w.until>S.turn);was.filter(w=>w.until<=S.turn).forEach(w=>{S.fleets.forEach(f=>{if((f.x===w.a.x&&f.y===w.a.y)||(w.b&&f.x===w.b.x&&f.y===w.b.y)){f.probe=0;f.wenter=0}});humansAll().forEach(h2=>{if(seen(h2.id,w.a.x,w.a.y))note(h2.id,'A wormhole has collapsed.','event',w.a.x,w.a.y)})});if(S.worm.length<wrate().max&&Math.random()<wrate().sp)spawnWorm()}
+function wormTick(){S.fleets=S.fleets.filter(f=>count(f)>0);const was=S.worm||[];S.worm=was.filter(w=>w.until>S.turn);was.filter(w=>w.until<=S.turn).forEach(w=>{S.fleets.forEach(f=>{if((f.x===w.a.x&&f.y===w.a.y)||(w.b&&f.x===w.b.x&&f.y===w.b.y)){f.probe=0;f.wenter=0}});humansAll().forEach(h2=>{if(seen(h2.id,w.a.x,w.a.y))note(h2.id,'A wormhole has collapsed.','event',w.a.x,w.a.y)})});if(S.worm.length<wrate().max&&grand()<wrate().sp)spawnWorm()}
 function studyHaz(){S.fleets.forEach(f=>{const e=S.empires[f.owner];if(!e)return;e.studied=e.studied||{};
  const near=[...(S.haz||[]).map(z=>({id:z.g||z.id,x:z.x,y:z.y,k:z.k})),...(S.worm||[]).flatMap(w=>[{id:w.id,...w.a,k:'worm'}].concat(w.b?[{id:w.id,...w.b,k:'worm'}]:[]))].filter(z=>cheb(z.x,z.y,f.x,f.y)<=1&&!e.studied[z.id]);
  near.forEach(z=>{e.studied[z.id]=1;const g=HAZ[z.k].rp*(1+.1*(S.turn/20|0));for(const fl in TECH)e.rp[fl]+=g*e.alloc[fl]/100;note(f.owner,`Scientists aboard ${f.name||'a fleet'} studied a ${HAZ[z.k].n.toLowerCase()} (+${Math.round(g)} research).`,'econ',z.x,z.y)})})}
@@ -917,7 +922,7 @@ const stMk2=e=>(e.tech.cons||1)>=6&&(e.tech.energy||1)>=5;
 const REFIT={frigate:'destroyer',cruiser:'cruiser2',strike:'strike2',hcruiser:'command2',scout:'scout2',dread:'dread2',hdest:'hdest2',dnought:'dnought2',bcruiser:'bcruiser2',acruiser:'acruiser2',lraider:'lraider2',craider:'craider2',marauder:'marauder2',bship:'bship2'};
 const obsolete=(e,t)=>!!(REFIT[t]&&canBuild(e,REFIT[t]));
 function refitPlan(f){const e=S.empires[f.owner],s=sysAt(f.x,f.y);if(!e||!s||s.owner!==f.owner||f.dest)return null;let n=0,c=0;for(const t in f.ships){const u=REFIT[t];if(!u||!f.ships[t]||!canBuild(e,u))continue;if(YD[u]&&!(s.bld&&s.bld[YD[u]]))continue;n+=f.ships[t];c+=f.ships[t]*Math.max(10,Math.round((SHIPS[u].cost-SHIPS[t].cost)*.6))}return n?{n,c}:null}
-function refits(){S.fleets.forEach(f=>{const e=S.empires[f.owner];if(!e)return;if(e.ai&&!f.refit&&Math.random()<.25&&e.credits>250)f.refit=1;if(!f.refit)return;f.refit=0;const p=refitPlan(f);if(!p)return;if(e.credits<p.c){note(f.owner,`Not enough credits to refit ${f.name} (${p.c}¢ needed).`,'econ',f.x,f.y);return}e.credits-=p.c;const done=[];for(const t in f.ships){const u=REFIT[t];if(!u||!f.ships[t]||!canBuild(e,u))continue;const s=sysAt(f.x,f.y);if(YD[u]&&!(s.bld&&s.bld[YD[u]]))continue;f.ships[u]=(f.ships[u]||0)+f.ships[t];done.push(`${f.ships[t]} ${sName(t,e.trait)}`);delete f.ships[t]}note(f.owner,`Shipyard crews refitted ${done.join(', ')} of ${f.name} to Mark II for ${p.c}¢.`,'econ',f.x,f.y)})}
+function refits(){S.fleets.forEach(f=>{const e=S.empires[f.owner];if(!e)return;if(e.ai&&!f.refit&&grand()<.25&&e.credits>250)f.refit=1;if(!f.refit)return;f.refit=0;const p=refitPlan(f);if(!p)return;if(e.credits<p.c){note(f.owner,`Not enough credits to refit ${f.name} (${p.c}¢ needed).`,'econ',f.x,f.y);return}e.credits-=p.c;const done=[];for(const t in f.ships){const u=REFIT[t];if(!u||!f.ships[t]||!canBuild(e,u))continue;const s=sysAt(f.x,f.y);if(YD[u]&&!(s.bld&&s.bld[YD[u]]))continue;f.ships[u]=(f.ships[u]||0)+f.ships[t];done.push(`${f.ships[t]} ${sName(t,e.trait)}`);delete f.ships[t]}note(f.owner,`Shipyard crews refitted ${done.join(', ')} of ${f.name} to Mark II for ${p.c}¢.`,'econ',f.x,f.y)})}
 const tierName=(k,l)=>k==='farm'&&!l?'Primitive Farm':`Type ${Math.max(1,l)} ${BUILD[k].name}`;
 const YD={scout2:'yard',dread2:'ayard',hdest:'yard',hdest2:'yard',escort:'ayard',dnought:'ayard',dnought2:'ayard',bcruiser:'ayard',bcruiser2:'ayard',acruiser:'ayard',acruiser2:'ayard',lraider:'yard',lraider2:'yard',craider:'yard',craider2:'yard',marauder:'ayard',marauder2:'ayard',bship:'ayard',bship2:'ayard',cruiser2:'ayard',strike:'ayard',strike2:'ayard',command2:'ayard',warden:'ayard',destroyer:'yard',hcruiser:'ayard',frigate:'yard',raider:'yard',troop:'yard',cruiser:'ayard',dread:'ayard',shade:'ayard',veil:'ayard'},KB={food:'farm',ind:'fac',res:'lab',en:'pow',int:'intc'},WK=['food','ind','res','en','int'];
 const baseAt=(x,y)=>(S.bases||[]).find(b=>b.x===x&&b.y===y);
@@ -973,7 +978,7 @@ function ensureEcon(){if(!S)return;S.bases=S.bases||[];S.anom=S.anom||[];if(!S.m
  if(!S.hzSp&&S.haz){S.hzSp=1;const seenAny=(x,y)=>Object.values(S.exp||{}).some(m=>m&&m[key(x,y)]);S.haz.filter(z=>z.k!=='nebula').forEach(z=>{const o={x:z.x,y:z.y};z.x=-99;const ok=spaced(o.x,o.y);z.x=o.x;if(ok||seenAny(o.x,o.y))return;for(let t=0;t<400;t++){const x=rnd(W),y=rnd(H);if(sysAt(x,y)||hazAt(x,y)||wormAt(x,y)||seenAny(x,y)||!spaced(x,y))continue;if(S.systems.some(h=>h.home!=null&&cheb(h.x,h.y,x,y)<4))continue;z.x=x;z.y=y;break}})}
  if(!S.pulOk){S.pulOk=1;if(S.haz&&!S.haz.some(z=>z.k==='xpulsar'||z.k==='rpulsar')){const hm=S.systems.filter(s=>s.home!=null);let n=Math.max(2,Math.round(W*H/150)),hid=S.haz.length+500;for(let t=0;n>0&&t<3000;t++){const x=rnd(W),y=rnd(H);if(sysAt(x,y)||hazAt(x,y)||(S.worm||[]).some(w=>(w.a.x===x&&w.a.y===y)||(w.b&&w.b.x===x&&w.b.y===y))||(S.anom||[]).some(a=>a.x===x&&a.y===y)||!hm.every(h=>cheb(h.x,h.y,x,y)>=3)||!spaced(x,y))continue;const g='h'+(hid++);S.haz.push({id:g,g,x,y,k:n%2?'xpulsar':'rpulsar',ph:rnd(8)});n--}}}
  if(S.anOk&&!S.anHome){S.anHome=1;S.anom=(S.anom||[]).filter(a=>a.done||Object.keys(a.scan||{}).length||!S.empires.some(e=>{const h=S.systems[e.home];return h&&cheb(h.x,h.y,a.x,a.y)<=3}))}
- if(!S.anOk){S.anOk=1;S.anHome=1;if(S.anSalt==null)S.anSalt=Math.floor(Math.random()*1e9);const salt=S.anSalt+'';for(let x=0;x<W;x++)for(let y=0;y<H;y++){const r=hs(salt+'|an|'+((x*73856093)^(y*19349663)));if(sysAt(x,y)||hazAt(x,y)||r>.04||S.anom.some(a=>cheb(a.x,a.y,x,y)<=2)||S.empires.some(e=>{const h=S.systems[e.home];return h&&cheb(h.x,h.y,x,y)<=3}))continue;S.anom.push({x,y,k:ANOMK[Math.floor(hs(salt+'|ak|'+(x*7919+y*104729))*ANOMK.length)%ANOMK.length],done:false})}}
+ if(!S.anOk){S.anOk=1;S.anHome=1;if(S.anSalt==null)S.anSalt=Math.floor(grand()*1e9);const salt=S.anSalt+'';for(let x=0;x<W;x++)for(let y=0;y<H;y++){const r=hs(salt+'|an|'+((x*73856093)^(y*19349663)));if(sysAt(x,y)||hazAt(x,y)||r>.04||S.anom.some(a=>cheb(a.x,a.y,x,y)<=2)||S.empires.some(e=>{const h=S.systems[e.home];return h&&cheb(h.x,h.y,x,y)<=3}))continue;S.anom.push({x,y,k:ANOMK[Math.floor(hs(salt+'|ak|'+(x*7919+y*104729))*ANOMK.length)%ANOMK.length],done:false})}}
  if(!S.optOk){S.optOk=1;const o=OPT(),cv=CIVS[o.civ]||CIVS.early,df=DIFFS[o.diff]||DIFFS.normal;S.empires.forEach(e=>{const ck=(o.civE||{})[e.id]||o.civ,cv=CIVS[ck]||CIVS.early;e.ia=e.ia||{sec:34,esp:33,sab:33};for(const f in e.tech)e.tech[f]=Math.max(e.tech[f],cv.t);const hm=S.systems[e.home];
   setHome(hm,ck);{const T=CIVT[e.trait],L=Math.max(0,Object.keys(CIVS).indexOf(ck));if(T){hm.maxPop=T.m;hm.pop=T.p[L];if(hm.planets&&hm.planets[0])hm.planets[0].mp=T.m;e.credits=T.c[L]}}
   for(let k=1;k<cv.ws;k++){const c=S.systems.filter(s=>s.owner<0&&!s.minor&&s.home==null&&s.maxPop>=8&&!hazAt(s.x,s.y)).sort((a,b)=>cheb(a.x,a.y,hm.x,hm.y)-cheb(b.x,b.y,hm.x,hm.y))[0];if(!c||cheb(c.x,c.y,hm.x,hm.y)>4)break;Object.assign(c,{owner:e.id,pop:Math.max(1,Math.min(8,c.maxPop||8)),loy:50,defense:5,defMax:5,queue:[]});(S.exp[e.id]||{})[key(c.x,c.y)]=1}
@@ -1046,13 +1051,13 @@ const ICON={map:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor"
  fleets:'<path d="M12 2l7 19-7-4-7 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'};
 const TABS=[['map','Galaxy'],['worlds','Worlds'],['research','Research'],['intel','Intel'],['diplo','Diplomacy'],['fleets','Fleets']];
 const KIND={war:'⚔',battle:'✦',intel:'◉',dip:'⚑',econ:'⚙',col:'●',info:'•',greet:'✉',event:'☄'};
-const $=id=>document.getElementById(id),rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
+const $=id=>document.getElementById(id),rnd=n=>Math.floor(grand()*n),pick=a=>a[rnd(a.length)];
 let HEXM=false;const hexd=(a,b,c,d)=>{const q1=a-(b-(b&1))/2,q2=c-(d-(d&1))/2,dq=q1-q2,dr=b-d;return(Math.abs(dq)+Math.abs(dr)+Math.abs(dq+dr))/2};
 const cheb=(a,b,c,d)=>HEXM?hexd(a,b,c,d):Math.max(Math.abs(a-c),Math.abs(b-d)),
  NB8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],NBE=[[1,0],[-1,0],[0,-1],[-1,-1],[0,1],[-1,1]],NBO=[[1,0],[-1,0],[1,-1],[0,-1],[1,1],[0,1]],
  nbrs=(x,y)=>HEXM?(y&1?NBO:NBE):NB8,hcw=()=>HEXM?W/(W+.5):1,CX=(x,y)=>(x+.5+(HEXM&&(y&1)?.5:0))*hcw(),CY=y=>y+.5,key=(x,y)=>x+','+y,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const genName=()=>{let n='';const k=2+(Math.random()<.3?1:0);for(let i=0;i<k;i++)n+=pick(SYL);return n[0].toUpperCase()+n.slice(1)};
+const genName=()=>{let n='';const k=2+(grand()<.3?1:0);for(let i=0;i<k;i++)n+=pick(SYL);return n[0].toUpperCase()+n.slice(1)};
 const TFM={bio:.82,comp:.94,cons:1.18,energy:.71,prop:1.06,weap:1.29};// BotF techtree.tec relative field costs
 const BTC={bio:[0,0,200,1100,4000,9000,15400,25800,39100,58400,81700],comp:[0,0,200,1300,4500,10300,17600,29500,44600,66800,93400],cons:[0,0,300,1600,5700,12900,22000,36900,55800,83500,116800],energy:[0,0,100,900,3400,7700,13200,22100,33500,50100,70000],prop:[0,0,200,1400,5100,11600,19800,33200,50200,75100,105100],weap:[0,0,300,1800,6200,14200,24200,40600,61400,91800,128500]};// BotF techtree.tec
 const techCost=(l,f)=>{const t=BTC[f]||BTC.bio,L=Math.max(1,Math.min(10,l));return Math.max(5,Math.round((L>=10?t[10]*.25:t[L+1]-t[L])/10))};
@@ -1063,7 +1068,8 @@ let S=null,UI={size:lsGet('sfa_size')||'medium',shape:lsGet('sfa_shape')||'spira
 function mkSys(x,y,id){const UC=[...new Map(CLS.map(c=>[c[0],c])).values()],c=wpick(UC,UC.map(q=>CLSW[q[0]]||.05)),st=wpick(STARS,STARW);return{id,x,y,name:genName(),star:st[0],sc:st[1],cls:c[0],maxPop:c[1]?Math.round((c[1]+rnd(4)-1)*PK):0,pop:0,owner:-1,minor:null,queue:[],defense:0,defMax:0,home:null,focus:'ind'}}
 const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 function mkFleet(o,x,y,ships){const e=S.empires[o];e.nf=(e.nf||0)+1;return{id:o+'.'+e.nf,name:ord(e.nf)+' Fleet',owner:o,x,y,ships:{...ships},dest:null}}
-function buildState(humans,size='medium',shape='spiral',opt={}){ // humans: {empireId: playerName}
+function buildState(...a){GEN=1;try{return buildState0(...a)}finally{GEN=0}}
+function buildState0(humans,size='medium',shape='spiral',opt={}){ // humans: {empireId: playerName}
  const Z0=SIZES[size]||SIZES.medium,O=Object.assign({},ODEF,opt),Z={...Z0,mn:Math.max(2,Math.round(Z0.mn*MNF(O)))};W=Z.w;H=Z.h;if(!SHAPES[shape])shape='random';
  HEXM=O.grid==='hex';S={turn:1,W,H,size,shape,opt:O,hex:HEXM,systems:[],empires:[],fleets:[],logs:{},exp:{},met:{},fx:[],over:null,dip:{},offers:[],pending:[]};
  const TALLOC={spy:{bio:10,energy:15,comp:35,prop:15,cons:10,weap:15},atk:{bio:15,energy:15,comp:10,prop:15,cons:20,weap:25},cr:{bio:15,energy:10,comp:15,prop:25,cons:25,weap:10},dip:{bio:20,energy:20,comp:15,prop:15,cons:15,weap:15},ord:{bio:15,energy:15,comp:15,prop:20,cons:20,weap:15}};const presets=[{bio:10,energy:15,comp:10,prop:15,cons:20,weap:30},{bio:15,energy:15,comp:15,prop:10,cons:30,weap:15},{bio:20,energy:15,comp:15,prop:20,cons:15,weap:15},{bio:15,energy:20,comp:20,prop:15,cons:15,weap:15},{bio:15,energy:15,comp:25,prop:10,cons:20,weap:15}];
@@ -1170,14 +1176,14 @@ function note(eid,m,k='info',x,y,ex){const e=S.empires[eid];if(!e||e.ai)return;c
 function addShips(o,x,y,t){let f=S.fleets.find(f=>f.owner===o&&f.x===x&&f.y===y&&!f.dest);if(!f){f=mkFleet(o,x,y,{});S.fleets.push(f)}const n=count(f),w0=sysAt(x,y),sx=Math.max((ab(o).xp||0)*.4,w0&&bOn(w0,'academy')?(ACAD[S.empires[o].trait]||0)/2:0);f.xp=((f.xp||0)*n+sx)/(n+1);f.ships[t]=(f.ships[t]||0)+1}
 function economy(e){
  autoAll(e);const t=totals(e),a=ab(e.id),fp=foodPlan(e);
- fp.bal.forEach(([s,b])=>{const was=s.starve;s.fedImport=false;s.starve=false;if(b<0){const short=-b*(1-fp.cover);if(short>.05){s.starve=true;{const Pb=s.pop*10,Fb=Math.max(0,(s.pop-short)*10),L=Pb*.01*Math.sqrt(100*Math.max(0,1-Fb/Pb));s.pop=Math.max(1,(Pb-(Math.floor(L)+(Math.random()<L%1?1:0)))/10)}if(!was)note(e.id,`Famine on ${s.name}! It needs ${(-b).toFixed(1)} more food than it grows. Move workers into farming on a fertile world.`,'econ',s.x,s.y)}else s.fedImport=true}});
+ fp.bal.forEach(([s,b])=>{const was=s.starve;s.fedImport=false;s.starve=false;if(b<0){const short=-b*(1-fp.cover);if(short>.05){s.starve=true;{const Pb=s.pop*10,Fb=Math.max(0,(s.pop-short)*10),L=Pb*.01*Math.sqrt(100*Math.max(0,1-Fb/Pb));s.pop=Math.max(1,(Pb-(Math.floor(L)+(grand()<L%1?1:0)))/10)}if(!was)note(e.id,`Famine on ${s.name}! It needs ${(-b).toFixed(1)} more food than it grows. Move workers into farming on a fertile world.`,'econ',s.x,s.y)}else s.fedImport=true}});
  e.foodLeft=fp.left;e.exportBoost=false;if(fp.left>.5){const parts=S.empires.filter(o=>o.id!==e.id&&o.alive&&D(e.id,o.id).trade);if(parts.length){const sold=Math.min(fp.left,4*parts.length);e.credits+=sold*.8;e.exportBoost=true;parts.forEach(o=>{const d=D(e.id,o.id);d.rel=Math.min(100,d.rel+.2)})}}
  worlds(e.id).forEach(s=>{const mp=maxP(s);
-  if(s.pop<mp&&!s.starve){const G0=sysGrowth(s,e)*(e.trait==='dip'?1.15:1)*(brk(e,'bio')?1.25:1)*(1+.04*fk(e,'grw'))*(hasMono(e.id,'w_ark')?1.5:1)*(1+((a.grow||0)+(loc(s).grow||0))/100),G=G0>0?Math.max(.01,G0):0,Pb=s.pop*10,Fb=Math.min(mp*10,Pb+Math.max(0,(fp.bal.find(z=>z[0]===s)||[0,0])[1])*10),dP=.5*G*(Pb+Fb),jobs=['ind','res','food','int','en'].reduce((x,k)=>x+pst(s,k),0);let g=Math.max(1,Math.floor(dP)+(Math.random()<dP%1?1:0));if(Fb>=Pb&&jobs<=.5*Math.floor(s.pop))g=1;// BotF: idle population grows by one point at most
+  if(s.pop<mp&&!s.starve){const G0=sysGrowth(s,e)*(e.trait==='dip'?1.15:1)*(brk(e,'bio')?1.25:1)*(1+.04*fk(e,'grw'))*(hasMono(e.id,'w_ark')?1.5:1)*(1+((a.grow||0)+(loc(s).grow||0))/100),G=G0>0?Math.max(.01,G0):0,Pb=s.pop*10,Fb=Math.min(mp*10,Pb+Math.max(0,(fp.bal.find(z=>z[0]===s)||[0,0])[1])*10),dP=.5*G*(Pb+Fb),jobs=['ind','res','food','int','en'].reduce((x,k)=>x+pst(s,k),0);let g=Math.max(1,Math.floor(dP)+(grand()<dP%1?1:0));if(Fb>=Pb&&jobs<=.5*Math.floor(s.pop))g=1;// BotF: idle population grows by one point at most
  s.pop=Math.min(mp,s.pop+g/10)}else if(s.pop>mp+.01)s.pop=Math.max(mp,s.pop-.8);
   const dc=defCap(s);if(s.defense>dc)s.defense=dc;if(s.defense<dc)s.defense=Math.min(dc,s.defense+(s.minor&&s.minor.trait==='warlike'?5:2));
   let p=out(s,e).ind*(e.ai?AIM():1)*(1+.02*(e.fut||0));if(bOn(s,'furnace'))p=Math.max(0,p-15);const vsOk=q=>{if(!YD[q.t]||q.vs){q.wait=0;return true}if(vsUsed(e)<vsInc(e)){q.vs=1;q.wait=0;return true}q.wait=1;return false};
-  if(false&&(s.loy??50)>=75){const r=Math.random();if(r<.25){const g=Math.min(maxP(s)-s.pop,Math.max(.1,s.pop*.1*(.5+Math.random()*.5)));if(g>0){s.pop+=g;note(e.id,`Immigrants flock to ${s.name}: population +${Math.round(g*10)}.`,'econ',s.x,s.y)}}else if(r<.5){const k=BAS[Math.floor(Math.random()*5)];if(nbAll(s)<sCap(s)){(s.nb=s.nb||{})[k]=nb(s,k)+1;s.lv=s.lv||{};if(!s.lv[k])s.lv[k]=bestT(e,k);note(e.id,`Happy workers on ${s.name} built an extra ${tierName(k,lv(s,k))} for free.`,'econ',s.x,s.y)}}else if(r<.75){s.boom=S.turn+1;note(e.id,`Economic boom on ${s.name}! Its credit output doubles next turn.`,'econ',s.x,s.y)}else if(s.queue[0]){const q=s.queue[0];q.p+=itemCost(q.t,e,s)*.5;note(e.id,`Construction boom on ${s.name}: ${itemName(q.t)} is half built.`,'econ',s.x,s.y)}}
+  if(false&&(s.loy??50)>=75){const r=grand();if(r<.25){const g=Math.min(maxP(s)-s.pop,Math.max(.1,s.pop*.1*(.5+grand()*.5)));if(g>0){s.pop+=g;note(e.id,`Immigrants flock to ${s.name}: population +${Math.round(g*10)}.`,'econ',s.x,s.y)}}else if(r<.5){const k=BAS[Math.floor(grand()*5)];if(nbAll(s)<sCap(s)){(s.nb=s.nb||{})[k]=nb(s,k)+1;s.lv=s.lv||{};if(!s.lv[k])s.lv[k]=bestT(e,k);note(e.id,`Happy workers on ${s.name} built an extra ${tierName(k,lv(s,k))} for free.`,'econ',s.x,s.y)}}else if(r<.75){s.boom=S.turn+1;note(e.id,`Economic boom on ${s.name}! Its credit output doubles next turn.`,'econ',s.x,s.y)}else if(s.queue[0]){const q=s.queue[0];q.p+=itemCost(q.t,e,s)*.5;note(e.id,`Construction boom on ${s.name}: ${itemName(q.t)} is half built.`,'econ',s.x,s.y)}}
   while(p>0){const qi=s.queue.findIndex(q=>!q.paused&&vsOk(q));if(qi<0)break;const q=s.queue[qi],need=itemCost(q.t,e,s)-q.p;if(p>=need){p-=need;s.queue.splice(qi,1);complete(s,q.t,e)}else{q.p+=p;p=0}}
   if(p>0)e.credits+=p*(e.trait==='cr'?1:.5)});
  e.credits+=t.net;e.intel+=t.intel;e.iInc=t.intel;
@@ -1206,12 +1212,12 @@ const laneAt=(v,x,y)=>lanes().filter(l=>seesLane(v,l)&&l.cells.some(c=>c.x===x&&
 function intercepts(){S.fleets.forEach(f=>{if(f.order!=='intercept'||!armed(f)||!count(f)||(f.dest&&!f.patrol))return;
  const rr=1+((f.xp||0)>=50?1:0),tg=S.fleets.filter(g=>g.owner!==f.owner&&count(g)>0&&atWar(g.owner,f.owner)&&!(g.x===f.x&&g.y===f.y)&&cheb(g.x,g.y,f.x,f.y)<=rr&&detects(f.owner,g)&&!hazAt(g.x,g.y));
  if(!tg.length){if(!f.dest&&f.post&&(f.x!==f.post.x||f.y!==f.post.y)){f.dest={x:f.post.x,y:f.post.y};f.route=[];f.post=null}return}
- const g=tg.sort((a,b)=>cheb(a.x,a.y,f.x,f.y)-cheb(b.x,b.y,f.x,f.y))[0];if(Math.random()>.55+(f.xp||0)/250){note(f.owner,`${f.name} moved to intercept hostile ships near ${where(g.x,g.y,f.owner)} but lost them.`,'battle',g.x,g.y);return}
+ const g=tg.sort((a,b)=>cheb(a.x,a.y,f.x,f.y)-cheb(b.x,b.y,f.x,f.y))[0];if(grand()>.55+(f.xp||0)/250){note(f.owner,`${f.name} moved to intercept hostile ships near ${where(g.x,g.y,f.owner)} but lost them.`,'battle',g.x,g.y);return}
  if(!f.dest&&!f.post)f.post={x:f.x,y:f.y};f.x=g.x;f.y=g.y;(f.path=f.path||[]).push({x:g.x,y:g.y});
  note(f.owner,`${f.name} intercepted the ${S.empires[g.owner].short} at ${where(g.x,g.y,f.owner)}!`,'battle',g.x,g.y);note(g.owner,`Our ships at ${where(g.x,g.y,g.owner)} were intercepted by the ${S.empires[f.owner].short}!`,'battle',g.x,g.y)})}
 function raids(){const L=lanes();if(!L.length)return;S.fleets.forEach(f=>{if(f.order!=='raid'||f.dest||!armed(f)||cloakOn(f)||!count(f))return;const e=S.empires[f.owner];if(e.tech.comp<3)return;
  L.forEach(l=>{if(l.a===f.owner||l.b===f.owner||!l.cells.some(c=>c.x===f.x&&c.y===f.y))return;
-  [l.a,l.b].forEach(v=>{const d=D(f.owner,v),st=d.state;if(st==='alliance'||st==='treaty')return;const ve=S.empires[v],amt=Math.max(0,Math.min(Math.floor(ve.credits),Math.round((8+Math.random()*22)*(1+power(f.ships,e)/250)*(S.systems[ve.home]&&bOn(S.systems[ve.home],'pshield')?.5:1))));
+  [l.a,l.b].forEach(v=>{const d=D(f.owner,v),st=d.state;if(st==='alliance'||st==='treaty')return;const ve=S.empires[v],amt=Math.max(0,Math.min(Math.floor(ve.credits),Math.round((8+grand()*22)*(1+power(f.ships,e)/250)*(S.systems[ve.home]&&bOn(S.systems[ve.home],'pshield')?.5:1))));
    ve.credits-=amt;e.credits+=amt;worlds(v).forEach(w=>w.loy=Math.max(0,(w.loy??50)-1.5));d.rel=Math.max(-100,d.rel-(st==='war'?1:6));
    note(f.owner,`${f.name} raided the ${S.empires[l.a].short}–${S.empires[l.b].short} trade lane and seized ${amt} credits from the ${ve.short}.`,'econ',f.x,f.y);
    note(v,`${S.empires[f.owner].short} raiders struck our trade lane near ${where(f.x,f.y,v)} and stole ${amt} credits. Morale is falling.`,'war',f.x,f.y)})})})}
@@ -1222,13 +1228,27 @@ function moveFleets(){S.fleets.forEach(f=>{f.path=[{x:f.x,y:f.y}];if(!f.dest)ret
   const z=hazAt(f.x,f.y);if(z){hazEffect(f,z);if(z.k==='nebula')sp=0}
   if(f.x===f.dest.x&&f.y===f.dest.y){
    f.dest=f.route&&f.route.length?f.route.shift():null;if(!f.dest&&f.patrol&&f.pp&&f.pp.length>1){f.pp.reverse();f.dest={...f.pp[1]};f.route=f.pp.slice(2).map(p=>({...p}))}if(f.dest)cur=pathTo(f.x,f.y,f.dest.x,f.dest.y)}}})}
+function battleEnd(x,y,fl,sides,ids,war,bs,sys,mn){   // shared aftermath for auto-resolved and 3D battles: ships, wear, retreats, experience, stations, intel, morale, relations, kills, reports
+ fl.forEach(f=>{if(sides[f.owner]&&sides[f.owner].fought)f.foughtT=S.turn});fl.forEach(f=>f.ships={});Object.values(sides).forEach(s=>s.ships.concat(s.fled||[]).forEach(h=>h.f.ships[h.t]=(h.f.ships[h.t]||0)+1));
+ {const W2=new Map();Object.values(sides).forEach(s=>s.ships.concat(s.fled||[]).forEach(h=>{const w=W2.get(h.f)||[0,0];w[0]+=Math.max(0,h.hp);w[1]+=h.mx;W2.set(h.f,w)}));W2.forEach((w,f)=>f.wear=clamp(1-w[0]/w[1],0,.95))}
+ fl.forEach(f=>{if(!f.fled)return;f.fled=0;const pv=f.path&&f.path.length>1?f.path[f.path.length-2]:null;if(pv&&!hazAt(pv.x,pv.y)){f.x=pv.x;f.y=pv.y}f.dest=null;f.route=[];f.patrol=false;note(f.owner,`${f.name} broke off and retreated from the battle at ${where(x,y,f.owner)}.`,'battle',f.x,f.y)});
+ Object.values(sides).forEach(sd=>{if(!sd.fought||sd.o<0)return;const g=15*(1+(ab(sd.o).xp||0)/100);fl.forEach(f=>{if(f.owner===sd.o&&count(f)>0){const r0=rankOf(f.xp||0);f.xp=Math.min(100,(f.xp||0)+g);if(rankOf(f.xp)!==r0)note(sd.o,`${f.name||'A fleet'} is now ${rankOf(f.xp)} after the battle at ${where(x,y,sd.o)}.`,'battle',x,y)}})});
+ if(bs&&bs.def<=0){S.bases=S.bases.filter(b=>b!==bs);note(bs.owner,`Our ${bs.lvl>1?'Starbase':'Outpost'} at ${where(x,y,bs.owner)} has been destroyed!`,'war',x,y);ids.forEach(o=>{if(o>=0&&o!==bs.owner)note(o,`We destroyed the ${S.empires[bs.owner].short} ${bs.lvl>1?'Starbase':'Outpost'} at ${where(x,y,o)}.`,'battle',x,y)})}
+ if(sys)ids.forEach(o=>{if(o<0||o===sys.owner)return;const E=S.empires[o];(E.mem=E.mem||{})[sys.id]={d:sys.defense,f:fpow(S.fleets.filter(g=>g.owner===sys.owner&&g.x===x&&g.y===y&&armed(g))),t:S.turn,bk:bOn(sys,'bunker')}});
+ Object.values(sides).forEach(me=>{if(me.o<0||!me.fought)return;const fl2=Object.values(sides).filter(s=>war(me.o,s.o)).reduce((a,s)=>a+s.lost,0),won=fl2>me.lost,cst=l=>l.reduce((a,h)=>a+(WAR.includes(h.t)?(SHIPS[h.t].cost||0):0),0),inb=cst(me.ships.concat(me.fled||[]))+me.lost*(me.ships.concat(me.fled||[]).length?cst(me.ships.concat(me.fled||[]))/me.ships.concat(me.fled||[]).length:100),tot=S.fleets.filter(f=>f.owner===me.o).reduce((a,f)=>a+Object.entries(f.ships).reduce((b,[t,n])=>b+(WAR.includes(t)?SHIPS[t].cost*n:0),0),0)+inb,sh=tot>0?inb/tot:1,tier=sh>=.5?3:sh>=.2?2:1;if(fl2!==me.lost&&inb>0)morEv(me.o,(won?'w':'l')+tier)});
+ ids.forEach(a=>ids.forEach(b=>{if(a>=0&&b>=0&&a<b&&atWar(a,b))D(a,b).rel=Math.max(-100,D(a,b).rel-2)}));
+ Object.values(sides).forEach(me=>{if(me.o<0)return;const E=S.empires[me.o];Object.values(sides).forEach(fo=>{if(fo.o>=0&&war(me.o,fo.o)&&fo.lost){E.kills=E.kills||{};E.kills[fo.o]=(E.kills[fo.o]||0)+fo.lost}})});
+ const nm=o=>o===-1?'the '+mn.name:'the '+S.empires[o].short;
+ Object.values(sides).forEach(me=>{if(me.o<0||!me.fought||S.empires[me.o].ai)return;const foes=Object.values(sides).filter(s=>war(me.o,s.o));
+  note(me.o,`Battle at ${where(x,y,me.o)} with ${foes.map(s=>nm(s.o)).join(' & ')}: you lost ${me.lost} ship${me.lost===1?'':'s'}, they lost ${foes.reduce((a,s)=>a+s.lost,0)}.`,'battle',x,y)});
+}
 function combat(x,y){
- let fl=S.fleets.filter(f=>f.x===x&&f.y===y&&count(f)>0);const sys=sysAt(x,y),pres=[...new Set(fl.map(f=>f.owner))];
+ let fl=S.fleets.filter(f=>f.x===x&&f.y===y&&count(f)>0&&!f._bt);const sys=sysAt(x,y),pres=[...new Set(fl.map(f=>f.owner))];
  fl=fl.filter(f=>!cloakOn(f)||pres.some(o=>o!==f.owner&&atWar(o,f.owner)&&detects(o,f))||(sys&&sys.owner>=0&&sys.owner!==f.owner&&atWar(sys.owner,f.owner)&&detects(sys.owner,f)));
  {const foes=f=>fl.filter(g=>g.owner!==f.owner&&atWar(g.owner,f.owner)).concat(sys&&sys.owner>=0&&sys.owner!==f.owner&&atWar(sys.owner,f.owner)&&sys.defense>0?[{xp:0,order:''}]:[]);
   const wdn=o=>fl.some(g=>g.ships.warden>0&&g.owner!==o&&atWar(g.owner,o));
   fl=fl.filter(f=>{if(f.order!=='avoid'||f._fight)return true;const fo=foes(f);if(!fo.length||wdn(f.owner))return true;const ic=fo.filter(g=>g.order==='intercept'),ix=ic.reduce((m,g)=>Math.max(m,g.xp||0),0);
-   const p=clamp(.45+(f.xp||0)/250-(ic.length?.2+ix/250:0),.05,.9);if(Math.random()<p){note(f.owner,`${f.name} evaded hostile ships at ${where(x,y,f.owner)}.`,'battle',x,y);return false}return true})}
+   const p=clamp(.45+(f.xp||0)/250-(ic.length?.2+ix/250:0),.05,.9);if(grand()<p){note(f.owner,`${f.name} evaded hostile ships at ${where(x,y,f.owner)}.`,'battle',x,y);return false}return true})}
  const owners=[...new Set(fl.map(f=>f.owner))];
  const mn=sys&&sys.minor&&sys.owner<0&&sys.minor.kind==='spacefaring'&&sys.defense>0?sys.minor:null;
  const war=(a,b)=>a===b?false:a===-1?!!(mn&&mn.hostile[b]):b===-1?!!(mn&&mn.hostile[a]):atWar(a,b);
@@ -1242,34 +1262,23 @@ function combat(x,y){
  {const neb=(hazAt(x,y)||{}).k==='nebula';Object.values(sides).forEach(s=>s.ships.forEach(h=>{const D2=SHF[h.t]||[.4,0],E=EM(h.f.owner),tot=SHIPS[h.t].hp*(SHIPS[h.t].atk>0?1.15:.9);const rf=rsf(h.t,E);h.mx=tot*(1-D2[0])*hullM(E)*rf.h;h.hp=h.mx*(1-(h.f.wear||0));h.shM=neb?0:tot*D2[0]*shM(E)*rf.s;h.sh=h.shM}))}
  for(let r=0;r<4;r++){
   if(r>0)Object.values(sides).forEach(s=>s.ships.forEach(h=>{h.sh=Math.min(h.shM||0,h.sh+(h.shM||0)*((SAD[h.t]||[0,0,.12])[2]))}));
-  if(r===1)Object.values(sides).forEach(s=>{new Set(s.ships.filter(h=>h.f.stance==='retreat').map(h=>h.f)).forEach(f=>{if(!fl.some(g=>g.ships.warden>0&&g.owner!==f.owner&&atWar(g.owner,f.owner))&&Math.random()<.45+(f.xp||0)/200){f.fled=1;s.fled=(s.fled||[]).concat(s.ships.filter(h=>h.f===f));s.ships=s.ships.filter(h=>h.f!==f)}})});
+  if(r===1)Object.values(sides).forEach(s=>{new Set(s.ships.filter(h=>h.f.stance==='retreat').map(h=>h.f)).forEach(f=>{if(!fl.some(g=>g.ships.warden>0&&g.owner!==f.owner&&atWar(g.owner,f.owner))&&grand()<.45+(f.xp||0)/200){f.fled=1;s.fled=(s.fled||[]).concat(s.ships.filter(h=>h.f===f));s.ships=s.ships.filter(h=>h.f!==f)}})});
   const act=Object.values(sides).filter(s=>s.ships.length||(s.sys&&s.sys.defense>0)||(s.base&&s.base.def>0));
   const dmg=new Map(),dmgS=new Map();let any=false;
   act.forEach(s=>{const foes=act.filter(o=>war(s.o,o.o));if(!foes.length)return;const e=EM(s.o);
    const a=(s.ships.reduce((a,h)=>a+(SHIPS[h.t].cloak&&!canFire(h.f)?0:SHIPS[h.t].atk*rsf(h.t,EM(h.f.owner)).a*(1+(h.f.xp||0)/200)*(STA[h.f.stance]||STA.assault).a),0)+(s.sys?s.sys.defense*.6+(s.sys.minor&&s.sys.owner<0?(s.sys.minor.ships||0)*5*(1+.1*minorTL(s.sys.minor)[5]):0):0)+(s.base?s.base.def*.7:0))*atkM(e)*(e.wpn==='torp'?(r===0?1.35:.92):e.wpn==='beam'||(e.tech&&!e.wpn&&e.id!=null)?1.08:1);if(!a)return;const aS=s.ships.reduce((x,h)=>x+(h.t==='strike'||h.t==='strike2'?SHIPS[h.t].atk:0),0)*atkM(e);any=true;s.fought=true;
    foes.forEach(o=>{o.fought=true;dmg.set(o,(dmg.get(o)||0)+a/foes.length);if(aS)dmgS.set(o,(dmgS.get(o)||0)+aS/foes.length)})});
   if(!any)break;
-  dmg.forEach((v,s)=>{let d=v*(.8+Math.random()*.4);
-   if(s.sys&&s.sys.minor&&s.sys.owner<0&&(s.sys.minor.ships||0)>0){const k=Math.min(s.sys.minor.ships,Math.floor(d/9+Math.random()));s.sys.minor.ships-=k;d=Math.max(0,d-k*9)}
+  dmg.forEach((v,s)=>{let d=v*(.8+grand()*.4);
+   if(s.sys&&s.sys.minor&&s.sys.owner<0&&(s.sys.minor.ships||0)>0){const k=Math.min(s.sys.minor.ships,Math.floor(d/9+grand()));s.sys.minor.ships-=k;d=Math.max(0,d-k*9)}
    if(s.sys){const sp=s.ships.length?d*.3:d;s.sys.defense=Math.max(0,s.sys.defense-sp/2*(bOn(s.sys,'pshield')?.5:1)*(1+.6*Math.min(1,(dmgS.get(s)||0)/Math.max(1,v))));d-=sp}
    if(s.base&&d>0){const sp=s.ships.length?d*.4:d;s.base.def=Math.max(0,s.base.def-sp);d-=sp}
    {const at=act.filter(o=>war(s.o,o.o));let bf=null,bp=-1;at.forEach(o=>o.ships.forEach(h=>{if(SHIPS[h.t].atk>bp){bp=SHIPS[h.t].atk;bf=h.f}}));let pr=bf?bf.tgt||'any':'any';if(pr==='any'&&at.some(o=>o.sys))pr='troops';
-    const kf=pr==='weak'?h=>h.hp/h.mx:pr==='big'?h=>-SHIPS[h.t].atk-Math.random()*.1:pr==='troops'?h=>(h.t==='troop'||h.t==='colony'?0:1)+Math.random()*.5:()=>Math.random();s.ships.forEach(h=>h._k=kf(h));s.ships.sort((a,b)=>a._k-b._k)}
+    const kf=pr==='weak'?h=>h.hp/h.mx:pr==='big'?h=>-SHIPS[h.t].atk-grand()*.1:pr==='troops'?h=>(h.t==='troop'||h.t==='colony'?0:1)+grand()*.5:()=>grand();s.ships.forEach(h=>h._k=kf(h));s.ships.sort((a,b)=>a._k-b._k)}
    const acc=(()=>{let n=0,t=0;act.filter(o=>war(s.o,o.o)).forEach(o=>o.ships.forEach(q=>{const sa=SAD[q.t];if(sa&&sa[0]){t+=sa[0]+5*RKL(q.f.xp||0)-.01*(SDIST[q.f.stance]||1000);n++}}));return n?t/n:120})();
    while(d>0&&s.ships.length){const h=s.ships[0],df=((SAD[h.t]||[0,40])[1])*rsf(h.t,EM(h.f.owner)).d+5*RKL(h.f.xp||0),m=(STA[h.f.stance]||STA.assault).t*clamp((acc-df)/100,.05,1),dc=DCR[RKL(h.f.xp||0)];let x=d*m;const a1=Math.min(x,h.sh);h.sh-=a1;x-=a1;if(x>=h.hp){x-=h.hp;h.hp=0}else{h.hp-=x*dc;x=0}d=x/m;if(h.hp<=.01){s.ships.shift();s.lost++}else break}});
  }
- fl.forEach(f=>{if(sides[f.owner]&&sides[f.owner].fought)f.foughtT=S.turn});fl.forEach(f=>f.ships={});Object.values(sides).forEach(s=>s.ships.concat(s.fled||[]).forEach(h=>h.f.ships[h.t]=(h.f.ships[h.t]||0)+1));
- {const W2=new Map();Object.values(sides).forEach(s=>s.ships.concat(s.fled||[]).forEach(h=>{const w=W2.get(h.f)||[0,0];w[0]+=Math.max(0,h.hp);w[1]+=h.mx;W2.set(h.f,w)}));W2.forEach((w,f)=>f.wear=clamp(1-w[0]/w[1],0,.95))}
- fl.forEach(f=>{if(!f.fled)return;f.fled=0;const pv=f.path&&f.path.length>1?f.path[f.path.length-2]:null;if(pv&&!hazAt(pv.x,pv.y)){f.x=pv.x;f.y=pv.y}f.dest=null;f.route=[];f.patrol=false;note(f.owner,`${f.name} broke off and retreated from the battle at ${where(x,y,f.owner)}.`,'battle',f.x,f.y)});
- Object.values(sides).forEach(sd=>{if(!sd.fought||sd.o<0)return;const g=15*(1+(ab(sd.o).xp||0)/100);fl.forEach(f=>{if(f.owner===sd.o&&count(f)>0){const r0=rankOf(f.xp||0);f.xp=Math.min(100,(f.xp||0)+g);if(rankOf(f.xp)!==r0)note(sd.o,`${f.name||'A fleet'} is now ${rankOf(f.xp)} after the battle at ${where(x,y,sd.o)}.`,'battle',x,y)}})});
- if(bs&&bs.def<=0){S.bases=S.bases.filter(b=>b!==bs);note(bs.owner,`Our ${bs.lvl>1?'Starbase':'Outpost'} at ${where(x,y,bs.owner)} has been destroyed!`,'war',x,y);ids.forEach(o=>{if(o>=0&&o!==bs.owner)note(o,`We destroyed the ${S.empires[bs.owner].short} ${bs.lvl>1?'Starbase':'Outpost'} at ${where(x,y,o)}.`,'battle',x,y)})}
- if(sys)ids.forEach(o=>{if(o<0||o===sys.owner)return;const E=S.empires[o];(E.mem=E.mem||{})[sys.id]={d:sys.defense,f:fpow(S.fleets.filter(g=>g.owner===sys.owner&&g.x===x&&g.y===y&&armed(g))),t:S.turn,bk:bOn(sys,'bunker')}});
- Object.values(sides).forEach(me=>{if(me.o<0||!me.fought)return;const fl2=Object.values(sides).filter(s=>war(me.o,s.o)).reduce((a,s)=>a+s.lost,0),won=fl2>me.lost,cst=l=>l.reduce((a,h)=>a+(WAR.includes(h.t)?(SHIPS[h.t].cost||0):0),0),inb=cst(me.ships.concat(me.fled||[]))+me.lost*(me.ships.concat(me.fled||[]).length?cst(me.ships.concat(me.fled||[]))/me.ships.concat(me.fled||[]).length:100),tot=S.fleets.filter(f=>f.owner===me.o).reduce((a,f)=>a+Object.entries(f.ships).reduce((b,[t,n])=>b+(WAR.includes(t)?SHIPS[t].cost*n:0),0),0)+inb,sh=tot>0?inb/tot:1,tier=sh>=.5?3:sh>=.2?2:1;if(fl2!==me.lost&&inb>0)morEv(me.o,(won?'w':'l')+tier)});
- ids.forEach(a=>ids.forEach(b=>{if(a>=0&&b>=0&&a<b&&atWar(a,b))D(a,b).rel=Math.max(-100,D(a,b).rel-2)}));
- Object.values(sides).forEach(me=>{if(me.o<0)return;const E=S.empires[me.o];Object.values(sides).forEach(fo=>{if(fo.o>=0&&war(me.o,fo.o)&&fo.lost){E.kills=E.kills||{};E.kills[fo.o]=(E.kills[fo.o]||0)+fo.lost}})});
- const nm=o=>o===-1?'the '+mn.name:'the '+S.empires[o].short;
- Object.values(sides).forEach(me=>{if(me.o<0||!me.fought||S.empires[me.o].ai)return;const foes=Object.values(sides).filter(s=>war(me.o,s.o));
-  note(me.o,`Battle at ${where(x,y,me.o)} with ${foes.map(s=>nm(s.o)).join(' & ')}: you lost ${me.lost} ship${me.lost===1?'':'s'}, they lost ${foes.reduce((a,s)=>a+s.lost,0)}.`,'battle',x,y)});
+ battleEnd(x,y,fl,sides,ids,war,bs,sys,mn);
 }
 function colonize(){S.fleets.forEach(f=>{if(!f.ships.colony||f.dest)return;if(!S.empires[f.owner].ai&&!f.colo)return;f.colo=0;const s=sysAt(f.x,f.y);
  if(s&&s.owner<0&&!s.minor&&maxP(s,f.owner)>0&&!S.fleets.some(g=>atWar(g.owner,f.owner)&&g.x===f.x&&g.y===f.y&&armed(g))){f.ships.colony--;Object.assign(s,{owner:f.owner,pop:mk2C(S.empires[f.owner])?8:5,defense:3,defMax:3,focus:S.empires[f.owner].ai?pick(['ind','ind','trade','res']):'ind'});
@@ -1284,7 +1293,7 @@ function invasions(){S.fleets.forEach(f=>{if(!f.ships.troop||f.dest)return;const
  if(s.defense>Math.max(2,s.defMax*(S.empires[f.owner].trait==='atk'?.45:.25))){if(!f.ldN||S.turn-f.ldN>3){f.ldN=S.turn;note(f.owner,`Troops over ${where(s.x,s.y,f.owner)} cannot land: orbital defences are still active (${Math.round(s.defense)}). Warships must knock them out first.`,'war',s.x,s.y)}return}
  if(s.owner<0&&(s.minor.ships||0)>0){if(!f.ldN||S.turn-f.ldN>3){f.ldN=S.turn;note(f.owner,`Troops over ${where(s.x,s.y,f.owner)} cannot land: ${s.minor.ships} ${s.minor.name} patrol ship${s.minor.ships>1?'s':''} still guard the system.`,'war',s.x,s.y)}return}
  const mi=s.owner<0;if(mi){if(!s.minor.hostile[f.owner])outrage(f.owner,s);s.minor.hostile[f.owner]=true;s.minor.rel[f.owner]=0}
- const e=S.empires[f.owner],gT=x=>1+.1*(x.tech.weap||1),a=f.ships.troop*troopStr(e),g=siegeG(e,s),prev=s.owner,A2=a*a,D2=g*g,pW=A2/(A2+D2),rr=Math.random(),won=rr<pW,q=won?rr:1-rr;let nR=1;while(nR<60&&Math.random()<q)nR++;const cas=Math.min(.9,.05*nR);
+ const e=S.empires[f.owner],gT=x=>1+.1*(x.tech.weap||1),a=f.ships.troop*troopStr(e),g=siegeG(e,s),prev=s.owner,A2=a*a,D2=g*g,pW=A2/(A2+D2),rr=grand(),won=rr<pW,q=won?rr:1-rr;let nR=1;while(nR<60&&grand()<q)nR++;const cas=Math.min(.9,.05*nR);
  f.ships.troop=0;const def=prev>=0?'the '+S.empires[prev].short:'the '+s.minor.name;
  if(won){if(prev>=0&&s.natOwner==null&&!s.minor)s.natOwner=prev;Object.assign(s,{owner:f.owner,conqBy:f.owner,pop:Math.max(1,s.pop*(1-cas)),queue:[],defense:s.defense/2,focus:'ind'});if(s.minor){s.loy=30;s.minor.joined=false;const c=MCAT[s.minor.cat];note(f.owner,`You now rule the ${s.minor.name}. Build the ${c.tech} on ${s.name} to gain: ${c.d}. Keep morale up or they may rebel.`,'econ',s.x,s.y);if(prev>=0)note(prev,`You have lost the ${c.tech}.`,'war',s.x,s.y)}
   if(prev>=0){if(S.systems[S.empires[prev].home]===s)morEv(prev,'home');else morEv(prev,'lose');if(s.minor)morEv(f.owner,s.minor.joined?'subj':'lib')}else if(s.minor)morEv(f.owner,'subj');if(prev>=0){if(!s.minor)s.loy=clamp((s.loy??50)+(S.systems[e.home]===s?15:-20),0,100)}note(f.owner,`Your troops captured ${s.name} from ${def}!`,'war',s.x,s.y);if(prev>=0)note(prev,`${s.name} has fallen to the ${e.short}!`,'war',s.x,s.y);
@@ -1292,7 +1301,7 @@ function invasions(){S.fleets.forEach(f=>{if(!f.ships.troop||f.dest)return;const
  else{s.pop=Math.max(1,s.pop*(1-cas));note(f.owner,`Invasion of ${s.name} failed; ${def} held.`,'war',s.x,s.y);if(prev>=0)note(prev,`Your garrison at ${s.name} repelled a ${e.short} invasion.`,'war',s.x,s.y)}})}
 function giftMinor(e,s){if(!s.minor||s.owner===e.id||s.minor.kind==='primitive'||(s.owner>=0&&!s.minor.joined))return false;(S.gq=S.gq||[]).push({t:S.turn+2,e:e.id,s:s.id,v:giftEff(e,s)*(1+(ab(e.id).gift||0)/100)*(1+.3*mAff(s.minor,e))*(s.ring?.6:1)});return true}
 function giftTick(){S.gq=(S.gq||[]).filter(g=>{if(S.turn<g.t)return true;const s=S.systems[g.s];if(!s||!s.minor)return false;const m=s.minor;m.rel[g.e]=Math.min(100,(m.rel[g.e]||0)+g.v);if(s.owner>=0&&s.owner!==g.e){m.rel[s.owner]=Math.max(0,(m.rel[s.owner]??100)-g.v/2);if(!S.empires[s.owner].ai)note(s.owner,`Someone is courting the ${m.name} with gifts. Their regard for you is slipping.`,'dip',s.x,s.y)}return false});
- S.systems.forEach(s=>{if(s.minor&&s.minor.joined&&s.owner>=0){const m=s.minor;if(m.rel[s.owner]==null)m.rel[s.owner]=100;m.rel[s.owner]=Math.min(100,m.rel[s.owner]+5);if(S.turn%20===0&&Math.random()<.5){const tl=minorTL(m),i=rnd(7);if(tl[i]<10)tl[i]++}}else if(s.minor&&s.owner<0&&S.turn%25===0&&s.minor.kind!=='primitive'&&Math.random()<.5){const tl=minorTL(s.minor),i=rnd(7);if(tl[i]<10)tl[i]++}})}
+ S.systems.forEach(s=>{if(s.minor&&s.minor.joined&&s.owner>=0){const m=s.minor;if(m.rel[s.owner]==null)m.rel[s.owner]=100;m.rel[s.owner]=Math.min(100,m.rel[s.owner]+5);if(S.turn%20===0&&grand()<.5){const tl=minorTL(m),i=rnd(7);if(tl[i]<10)tl[i]++}}else if(s.minor&&s.owner<0&&S.turn%25===0&&s.minor.kind!=='primitive'&&grand()<.5){const tl=minorTL(s.minor),i=rnd(7);if(tl[i]<10)tl[i]++}})}
 function uplift(e,s){const m=s.minor;m.kind='developing';s.defMax=Math.max(s.defMax,MKIND.developing.def);m.rel[e.id]=Math.min(100,(m.rel[e.id]||0)+30);
  humansAll().forEach(h=>{if(h.id===e.id)note(h.id,`You made first contact with the ${m.name}. They now know the stars and are grateful to you.`,'dip',s.x,s.y);else if(seen(h.id,s.x,s.y))note(h.id,`The ${e.short} made first contact with the ${m.name} of ${s.name}.`,'dip',s.x,s.y)})}
 function minors(){S.systems.forEach(s=>{if(!s.minor||s.owner>=0)return;const m=s.minor;if(s.defense<s.defMax)s.defense=Math.min(s.defMax,s.defense+2);
@@ -1300,11 +1309,11 @@ function minors(){S.systems.forEach(s=>{if(!s.minor||s.owner>=0)return;const m=s
   if(m.kind==='spacefaring'&&m.rel[id]>=60)e.credits+=4;
   if(m.rel[id]>=40)delete m.hostile[id];
   m.tr=m.tr||{};const tr=m.tr[id];if(tr){e.credits+=tr==='affil'?4:2;if(m.rel[id]<(tr==='affil'?45:30)||m.hostile[id]){delete m.tr[id];note(+id,`The ${m.name} have ended their ${tr==='affil'?'affiliation':'friendship'} treaty with us.`,'dip',s.x,s.y)}}
-  if(e.ai&&m.kind!=='primitive'){const ar=l=>Math.random()<.2&&Math.random()<mtOdds(e,s,l);if(!tr&&ar('friend'))m.tr[id]='friend';else if(tr==='friend'&&ar('affil')&&!Object.entries(m.tr).some(([k,v])=>v==='affil'&&+k!==+id)){m.tr[id]='affil';(m.trT=m.trT||{})[id]=S.turn}}
-  if(e.ai&&m.tr[id]==='affil'&&S.turn-((m.trT||{})[id]||S.turn)>=12&&m.kind!=='primitive'&&inRange(+id,s.x,s.y)&&s.owner<0&&Math.random()<.2&&Math.random()<mtOdds(e,s,'join'))joinMinor(s,+id)}})}
+  if(e.ai&&m.kind!=='primitive'){const ar=l=>grand()<.2&&grand()<mtOdds(e,s,l);if(!tr&&ar('friend'))m.tr[id]='friend';else if(tr==='friend'&&ar('affil')&&!Object.entries(m.tr).some(([k,v])=>v==='affil'&&+k!==+id)){m.tr[id]='affil';(m.trT=m.trT||{})[id]=S.turn}}
+  if(e.ai&&m.tr[id]==='affil'&&S.turn-((m.trT||{})[id]||S.turn)>=12&&m.kind!=='primitive'&&inRange(+id,s.x,s.y)&&s.owner<0&&grand()<.2&&grand()<mtOdds(e,s,'join'))joinMinor(s,+id)}})}
 const MTB={friend:[45,65],affil:[55,75],join:[75,100]},mtOdds=(e,s,l)=>{const m=s.minor;if(!m)return 0;const r=(m.rel[e.id]||0)+(l==='join'&&hasMono(e.id,'accord')?15:0),[lo,hi]=MTB[l];return r<lo?0:Math.min(1,(r-lo)/(hi-lo))};// BotF aimindip.c: attitude thresholds 0/150/250/.../850 of 1000; friendship lv4-6, affiliation lv5-7, membership lv7-max, linear odds
 function minorTreaty(e,s,l){const m=s.minor;if(!m||s.owner>=0||m.kind==='primitive')return false;m.tr=m.tr||{};const r=m.rel[e.id]||0,tr=m.tr[e.id],id=e.id;
- const od=mtOdds(e,s,l),ok=od>0&&Math.random()<od&&!m.hostile[id]&&(l==='friend'?!tr:l==='affil'?tr==='friend'&&!Object.entries(m.tr).some(([k,v])=>v==='affil'&&+k!==id):tr==='affil'&&inRange(id,s.x,s.y)&&S.turn-((m.trT||{})[id]||S.turn)>=12);
+ const od=mtOdds(e,s,l),ok=od>0&&grand()<od&&!m.hostile[id]&&(l==='friend'?!tr:l==='affil'?tr==='friend'&&!Object.entries(m.tr).some(([k,v])=>v==='affil'&&+k!==id):tr==='affil'&&inRange(id,s.x,s.y)&&S.turn-((m.trT||{})[id]||S.turn)>=12);
  if(!ok){note(id,`The ${m.name} decline your ${l==='friend'?'offer of friendship':l==='affil'?'proposed affiliation':'invitation to join your empire'}${l==='join'&&!inRange(id,s.x,s.y)?' (they are outside your supply range)':''}.`,'dip',s.x,s.y);m.rel[id]=Math.max(0,r-3);return false}
  if(l==='join'){joinMinor(s,id);return true}m.tr[id]=l;if(l==='affil')(m.trT=m.trT||{})[id]=S.turn;note(id,l==='friend'?`The ${m.name} accept a friendship treaty. Trade begins (+2 credits a turn).`:`The ${m.name} are now affiliated with us: their world extends our supply range and trade (+4 credits a turn).`,'dip',s.x,s.y);return true}
 function joinMinor(s,id){const m=s.minor,e=S.empires[id];if(s.owner>=0)return;morEv(id,'mem');s.owner=id;m.joined=true;s.focus='ind';s.loy=Math.min(97.5,(s.loy??50)+7.5);if(m.tr)m.tr={};
@@ -1319,7 +1328,7 @@ function declareWar(a,b,dep=0){const d=D(a,b),was=d.state;if(['treaty','alliance
  note(b,`The ${who(S.empires[a])} have declared war on you!${was==='alliance'?' They have betrayed your alliance.':was==='treaty'?' They have broken your treaty.':''}`,'war');note(a,`You declared war on the ${S.empires[b].short}.`,'war');morEv(a,'war');
  humansAll().forEach(h=>{if(h.id!==a&&h.id!==b&&known(h.id,a)&&known(h.id,b))note(h.id,`The ${S.empires[a].short} declared war on the ${S.empires[b].short}.`,'war')});
  if(dep<1)S.empires.forEach(c=>{if(c.id===a||c.id===b||!c.alive||D(c.id,b).state!=='alliance'||atWar(c.id,a)||D(c.id,a).state==='alliance')return;
-  if(c.ai){if(Math.random()<.65){note(b,`Your ally the ${c.short} joins the war against the ${S.empires[a].short}!`,'war');declareWar(c.id,a,1)}}
+  if(c.ai){if(grand()<.65){note(b,`Your ally the ${c.short} joins the war against the ${S.empires[a].short}!`,'war');declareWar(c.id,a,1)}}
   else note(c.id,`Your ally the ${who(S.empires[b])} has been attacked by the ${S.empires[a].short}. You may want to join the war.`,'war')})}
 function techExchange(a,b){const A=S.empires[a],B=S.empires[b],d=D(a,b);d.tx=S.turn;d.rel=Math.min(100,d.rel+5);const g=(x,y)=>{const L=[];TF.forEach(f=>{if((y.tech[f]||1)>(x.tech[f]||1)){const v=Math.round(techCost(x.tech[f]||1,f)*.5);x.rp[f]=(x.rp[f]||0)+v;L.push(TECH[f])}});return L};const la=g(A,B),lb=g(B,A);note(a,`Technology exchange with the ${B.short}: ${la.length?'we gained half a level in '+la.join(', '):'they had nothing we lacked'}.`,'dip');note(b,`Technology exchange with the ${A.short}: ${lb.length?'we gained half a level in '+lb.join(', '):'they had nothing we lacked'}.`,'dip')}
 function makePeace(a,b){morEv(a,'peace');morEv(b,'peace');const d=D(a,b);d.state='neutral';d.since=S.turn;d.rel=Math.max(d.rel,-10);S.offers=S.offers.filter(o=>dk(o.from,o.to)!==dk(a,b));
@@ -1334,7 +1343,7 @@ function offer(from,to,type,amt){if(S.offers.some(o=>o.from===from&&o.to===to&&o
  note(to,type==='tribute'?`The ${who(S.empires[from])} demand a tribute of ${amt} credits. See Diplomacy.`:`The ${who(S.empires[from])} propose ${OFT[type]}. See Diplomacy.`,'dip',undefined,undefined,{from,call:1})}
 function propose(from,to,type){const o=S.empires[to],f=S.empires[from],d=D(from,to);
  if(!o.ai){const amt=type==='tribute'?Math.round(Math.min(o.credits*.3,150)):0;offer(from,to,type,amt);note(from,`Your ${type==='tribute'?'tribute demand':'proposal'} was delivered to the ${who(o)}.`,'dip');return null}
- const pw=empPower(o),pf=empPower(f),r=Math.random()-(f.trait==='dip'?.12:0),bn=f.trait==='dip'?15:0;let ok=false,extra='';
+ const pw=empPower(o),pf=empPower(f),r=grand()-(f.trait==='dip'?.12:0),bn=f.trait==='dip'?15:0;let ok=false,extra='';
  if(type==='peace'){const dur=S.turn-d.since;ok=d.state==='war'&&dur>=4&&(pw<pf*.75||d.rel>-30-bn||(dur>15&&r<.5));if(ok)makePeace(from,to);else extra=dur<4?' (too soon after war began)':''}
  else if(type==='treaty'){ok=d.state==='neutral'&&d.rel>=25-bn&&r<.8;if(ok)makeTreaty(from,to);else extra=' (they do not trust you enough yet)'}
  else if(type==='trade'){ok=d.state!=='war'&&!d.trade&&d.rel>=0-bn&&r<.85;if(ok)setAgreement(from,to,'trade',true);else extra=' (they are not interested right now)'}
@@ -1347,7 +1356,7 @@ function propose(from,to,type){const o=S.empires[to],f=S.empires[from],d=D(from,
  if(!ok)note(from,`The ${o.short} refused your ${type==='peace'?'peace offer':OFT[type].replace(/^an? /,'')}${extra}.`,'dip');
  return ok}
 function aiDiplo(e){S.empires.forEach(o=>{if(o.id===e.id||!o.alive)return;const d=D(e.id,o.id);if(!d.met)return;
- const my=empPower(e),op=estEmp(e,o),r=Math.random(),ask=t=>o.ai?propose(e.id,o.id,t):offer(e.id,o.id,t),lp=Math.max(vicProg(o).p,worlds(o.id).length/Math.max(1,Math.ceil(S.systems.filter(s=>s.maxPop>0).length*.55)));
+ const my=empPower(e),op=estEmp(e,o),r=grand(),ask=t=>o.ai?propose(e.id,o.id,t):offer(e.id,o.id,t),lp=Math.max(vicProg(o).p,worlds(o.id).length/Math.max(1,Math.ceil(S.systems.filter(s=>s.maxPop>0).length*.55)));
  if(lp>=BAL.threat){d.rel=Math.max(-100,d.rel-2);if(d.trade&&o.trait==='cr'){setAgreement(e.id,o.id,'trade',false);note(o.id,`The ${e.short} cancelled your trade agreement to slow your economic victory.`,'dip')}if(d.state==='alliance'&&lp>=BAL.threat+.1){d.state='treaty';d.rel-=15;note(o.id,`The ${e.short} have left your alliance, wary of your growing power.`,'dip')}
   if(d.state!=='war'&&d.state!=='alliance'&&lp>=BAL.threat+.08&&my>op*.5&&r<.2){note(o.id,`The ${e.short} move to stop your bid for victory!`,'war');declareWar(e.id,o.id);return}}
  if(d.state!=='war'){const th=d.state==='alliance'?-80:d.state==='treaty'?-60:-25;
@@ -1386,15 +1395,15 @@ function frameOp(e,t,fv){const v=fv||autoVictim(e,t);if(!v)return{nf:1,msg:`Our 
   note(t.id,`The ${o.short} accuse us of sabotage in their space. We know we did no such thing.`,'dip');if(o.id!==e.id)note(o.id,`Evidence points to the ${t.short}: their agents attacked our installations.`,'intel')}
  const mh=t.trait==='dip'?5:3;worlds(t.id).forEach(w=>w.loy=Math.max(0,(w.loy??50)-mh));note(t.id,`Scandal at home: our people are shaken by the accusations (morale −${mh}).`,'war');
  const rec={by:e.id,v,turn:S.turn,cl:false};e.frames=(e.frames||0)+1;(t.framed=t.framed||[]).push(rec);t.framed=t.framed.slice(-5);
- if(Math.random()<.1+.1*Math.min(2,bldCount(t.id,'sec'))){rec.known=1;e.frames=Math.max(0,(e.frames||0)-1);D(e.id,t.id).rel=Math.max(-100,D(e.id,t.id).rel-20);note(t.id,`Our investigators uncovered the truth: the incident with ${vn} was staged by ${e.short} agents!`,'intel',lx,ly)}
+ if(grand()<.1+.1*Math.min(2,bldCount(t.id,'sec'))){rec.known=1;e.frames=Math.max(0,(e.frames||0)-1);D(e.id,t.id).rel=Math.max(-100,D(e.id,t.id).rel-20);note(t.id,`Our investigators uncovered the truth: the incident with ${vn} was staged by ${e.short} agents!`,'intel',lx,ly)}
  return{msg:`Our agents staged an incident and pinned it on the ${t.short}. ${vn[0].toUpperCase()+vn.slice(1)} now blame them.`}}
 const clearCost=e=>e.trait==='dip'?(hasMono(e.id,'embassy')||bldCount(e.id,'embassy')?25:40):70,frameOpen=e=>(e.framed||[]).filter(r=>!r.cl&&S.turn-r.turn<=15);
 function clearName(e){const r=frameOpen(e).slice(-1)[0];if(!r)return false;r.cl=true;const v=r.v;let vn='';
  if(v[0]==='m'){const s=S.systems[+v.slice(1)];if(s&&s.minor){s.minor.rel[e.id]=Math.min(100,(s.minor.rel[e.id]||0)+12);vn=`the ${s.minor.name}`}}else{const o=S.empires[+v.slice(1)];if(o&&o.alive){D(e.id,o.id).rel=Math.min(100,D(e.id,o.id).rel+10);vn=`the ${o.short}`}}
  worlds(e.id).forEach(w=>w.loy=Math.min(100,(w.loy??50)+2));note(e.id,`Our diplomats presented the evidence. ${vn?vn[0].toUpperCase()+vn.slice(1)+' are':'Others are'} less certain we were to blame, and our people are reassured.`,'dip');return true}
-function aiSpy(e){if(e.framed&&frameOpen(e).length&&e.credits>clearCost(e)+80&&Math.random()<(e.trait==='dip'?.6:.25)){e.credits-=clearCost(e);clearName(e)}if(e.trait==='dip'&&!e.cloakTech&&S.empires.some(o=>atWar(e.id,o.id))&&e.intel>=opCost(e,'stealcloak')&&Math.random()<.3){const tg=S.empires.find(o=>o.alive&&(o.trait==='atk'||o.trait==='spy')&&spyable(e,o));if(tg)runOp(e,tg,'stealcloak')}if(e.trait==='dip'&&(e.summitAt||-99)+6<=S.turn&&Math.random()<.4)applyAction(e.id,{type:'summit'});if(e.intel<(e.trait==='spy'?40:60)||Math.random()>(e.trait==='spy'?.55:.35))return;const ts=S.empires.filter(o=>o.alive&&o.id!==e.id&&spyable(e,o));if(!ts.length)return;
- {const foe=ts.find(o=>(atWar(e.id,o.id)||D(e.id,o.id).rel<-20)&&!((e.surveys||{})[o.id]>=S.turn));if(foe&&e.intel>=opCost(e,'survey')&&Math.random()<(e.trait==='spy'||e.trait==='ord'?.6:.35))return runOp(e,foe,'survey')}
- if((e.trait==='spy'||e.trait==='ord')&&e.intel>=opCost(e,'frame')){const lead=ts.map(o=>({o,p:vicProg(o).p+(o.trait==='dip'?.15:0)})).sort((a,b)=>b.p-a.p)[0];if(lead&&lead.p>.35&&Math.random()<(e.trait==='spy'?.3:.3)&&D(e.id,lead.o.id).state!=='alliance')return runOp(e,lead.o,'frame')}
+function aiSpy(e){if(e.framed&&frameOpen(e).length&&e.credits>clearCost(e)+80&&grand()<(e.trait==='dip'?.6:.25)){e.credits-=clearCost(e);clearName(e)}if(e.trait==='dip'&&!e.cloakTech&&S.empires.some(o=>atWar(e.id,o.id))&&e.intel>=opCost(e,'stealcloak')&&grand()<.3){const tg=S.empires.find(o=>o.alive&&(o.trait==='atk'||o.trait==='spy')&&spyable(e,o));if(tg)runOp(e,tg,'stealcloak')}if(e.trait==='dip'&&(e.summitAt||-99)+6<=S.turn&&grand()<.4)applyAction(e.id,{type:'summit'});if(e.intel<(e.trait==='spy'?40:60)||grand()>(e.trait==='spy'?.55:.35))return;const ts=S.empires.filter(o=>o.alive&&o.id!==e.id&&spyable(e,o));if(!ts.length)return;
+ {const foe=ts.find(o=>(atWar(e.id,o.id)||D(e.id,o.id).rel<-20)&&!((e.surveys||{})[o.id]>=S.turn));if(foe&&e.intel>=opCost(e,'survey')&&grand()<(e.trait==='spy'||e.trait==='ord'?.6:.35))return runOp(e,foe,'survey')}
+ if((e.trait==='spy'||e.trait==='ord')&&e.intel>=opCost(e,'frame')){const lead=ts.map(o=>({o,p:vicProg(o).p+(o.trait==='dip'?.15:0)})).sort((a,b)=>b.p-a.p)[0];if(lead&&lead.p>.35&&grand()<(e.trait==='spy'?.3:.3)&&D(e.id,lead.o.id).state!=='alliance')return runOp(e,lead.o,'frame')}
  if(e.trait==='spy'){const ns=ts.find(o=>(e.surveys[o.id]||0)<S.turn+1);if(ns)return runOp(e,ns,'survey');const sv=ts.filter(o=>worlds(o.id).some(s=>s.home!==o.id&&s.pop<=13));if(sv.length&&e.intel>=opCost(e,'subvert'))return runOp(e,pick(sv),'subvert');return runOp(e,pick(ts),pick(['sabotage','steal']))}
  const t=ts.sort((a,b)=>D(e.id,a.id).rel-D(e.id,b.id).rel)[0];runOp(e,t,pick(['survey','sabotage','steal','unrest','sabotage']))}
 function computeTerr(){terr=S.empires.map(e=>{const t=new Set();if(!e.alive)return t;const r=terrRange(e);worlds(e.id).forEach(s=>{for(let i=s.x-r-1;i<=s.x+r+1;i++)for(let j=s.y-r;j<=s.y+r;j++)if(i>=0&&j>=0&&i<W&&j<H&&cheb(s.x,s.y,i,j)<=r)t.add(key(i,j))});return t})}
@@ -1429,7 +1438,7 @@ function exploreAll(back){knowAll();humansAll().forEach(h=>{sight(h.id);const mt
 function aiSplit(e){S.fleets.filter(f=>f.owner===e.id&&!f.dest).forEach(f=>{const s=f.ships,war=WAR.some(t=>s[t]);
  const ex=t=>{for(let i=0;i<s[t];i++)S.fleets.push(mkFleet(e.id,f.x,f.y,{[t]:1}));s[t]=0};if(s.freighter&&(war||s.freighter>1||s.colony||s.scout))ex('freighter');
  if(s.colony&&(war||s.colony>1||s.scout))ex('colony');if(s.scout&&(war||s.scout>1))ex('scout')});S.fleets=S.fleets.filter(f=>count(f)>0)}
-const best=e=>canBuild(e,'warden')&&Math.random()<.18?'warden':canBuild(e,'shade')&&Math.random()<.2?'shade':canBuild(e,'veil')&&Math.random()<.3?'veil':canBuild(e,'raider')&&Math.random()<.35?'raider':(LADDER.find(t=>canBuild(e,t)&&Math.random()<.55)||'frigate');
+const best=e=>canBuild(e,'warden')&&grand()<.18?'warden':canBuild(e,'shade')&&grand()<.2?'shade':canBuild(e,'veil')&&grand()<.3?'veil':canBuild(e,'raider')&&grand()<.35?'raider':(LADDER.find(t=>canBuild(e,t)&&grand()<.55)||'frigate');
 const mk2T=e=>(e.tech.weap||1)>=5&&(e.tech.bio||1)>=3,mk2C=e=>(e.tech.bio||1)>=4&&(e.tech.prop||1)>=3;
 const LADDER=['dread2','bship2','dnought2','acruiser2','marauder2','dread','command2','bship','dnought','acruiser','marauder','hcruiser','escort','strike2','bcruiser2','craider2','hdest2','strike','cruiser2','bcruiser','craider','hdest','cruiser','lraider2','destroyer','lraider','frigate'];
 const GRD={atk:1.1,ord:1.15,spy:1,dip:.9,cr:.85};
@@ -1440,22 +1449,22 @@ const siegeG=(e,t,es)=>gcDef(t,(es?es.bk:bOn(t,'bunker'))&&e.trait!=='atk')*((es
 const fpow=fs=>fs.reduce((a,o)=>a+power(o.ships,S.empires[o.owner]||{tech:{weap:3,energy:3,cons:3},id:-1}),0);
 function estSys(e,t,V){e.mem=e.mem||{};const k=key(t.x,t.y),sv=t.owner>=0&&(e.surveys||{})[t.owner]>=S.turn,inS=!!(V&&V[k]),fl=S.fleets.filter(o=>o.owner===t.owner&&o.x===t.x&&o.y===t.y&&armed(o)),m=e.mem[t.id];
  let d,f,err,bk;
- if(sv){d=t.defense;f=fpow(fl.filter(o=>!cloakOn(o)||Math.random()<.6));err=.1;bk=bOn(t,'bunker')}
+ if(sv){d=t.defense;f=fpow(fl.filter(o=>!cloakOn(o)||grand()<.6));err=.1;bk=bOn(t,'bunker')}
  else if(inS){f=fpow(fl.filter(o=>!cloakOn(o)||detects(e.id,o)));d=t.defense;err=(e.tech.comp||1)>=3?.2:.45;bk=m?m.bk:false}
  else if(m){const age=S.turn-m.t;d=m.d;f=m.f;err=Math.min(.75,.25+.03*age);bk=m.bk}
- else{d=(t.defMax||10)*(.3+Math.random()*.9);f=0;err=.6;bk=false}
- const nz=()=>1+(Math.random()*2-1)*err;if(sv||inS)e.mem[t.id]={d:t.defense,f,t:S.turn,bk:sv?bOn(t,'bunker'):bk};
+ else{d=(t.defMax||10)*(.3+grand()*.9);f=0;err=.6;bk=false}
+ const nz=()=>1+(grand()*2-1)*err;if(sv||inS)e.mem[t.id]={d:t.defense,f,t:S.turn,bk:sv?bOn(t,'bunker'):bk};
  return{d:Math.max(0,d*nz()),f:Math.max(0,f*nz()),bk,src:sv?'survey':inS?'sensors':m?'memory':'guess'}}
 function estEmp(e,o){e.pe=e.pe||{};const c=e.pe[o.id];if(c&&c.t===S.turn)return c.v;const sv=(e.surveys||{})[o.id]>=S.turn;
- const seenP=fpow(S.fleets.filter(f=>f.owner===o.id&&(sv||!cloakOn(f))))+worlds(o.id).reduce((a,s)=>a+s.defense*.6,0),err=sv?.1:D(e.id,o.id).met?.45:.7,v=Math.max(1,seenP*(1+(Math.random()*2-1)*err));e.pe[o.id]={t:S.turn,v};return v}
+ const seenP=fpow(S.fleets.filter(f=>f.owner===o.id&&(sv||!cloakOn(f))))+worlds(o.id).reduce((a,s)=>a+s.defense*.6,0),err=sv?.1:D(e.id,o.id).met?.45:.7,v=Math.max(1,seenP*(1+(grand()*2-1)*err));e.pe[o.id]={t:S.turn,v};return v}
 function farFoe(e){const t=S.systems.filter(s=>s.owner>=0&&s.owner!==e.id&&atWar(e.id,s.owner)&&!inRange(e.id,s.x,s.y));return t.length?t:null}
 function aiSpend(e,mine){const war=S.empires.some(o=>atWar(e.id,o.id)),reserve=e.trait==='cr'?Math.max(300,vicT().cr*(war?.45:1.05)):250+S.turn*2;let n=0;
  const qs=mine.map(s=>({s,q:s.queue.find(x=>!x.paused)})).filter(x=>x.q&&x.q.p<itemCost(x.q.t,e,x.s)).sort((a,b)=>((BUILD[b.q.t]||{}).lvl&&idleW(b.s)>0?1:0)-((BUILD[a.q.t]||{}).lvl&&idleW(a.s)>0?1:0)||((war&&WAR.includes(b.q.t))?1:0)-((war&&WAR.includes(a.q.t))?1:0)||(itemCost(b.q.t,e,b.s)-b.q.p)-(itemCost(a.q.t,e,a.s)-a.q.p));
  for(const {s,q} of qs){if(n>=6)break;if(YD[q.t]&&!q.vs&&vsUsed(e)>=vsInc(e))continue;const c=Math.ceil((itemCost(q.t,e,s)-q.p)*rushMul(e));if(e.credits-c<reserve)continue;e.credits-=c;q.p=itemCost(q.t,e,s)-.001;n++}
  if(e.credits>reserve+400){mine.filter(s=>s.queue.length<2).forEach(s=>{if(e.credits<reserve+200)return;const t=war&&(s.bld||{}).yard?(canBuildAt(e,s,best(e))?best(e):'defense'):pick(['defense','habitat','temple','scan']);if(canBuildAt(e,s,t)&&!s.queue.some(q=>q.t===t))s.queue.push({t,p:0})})}
  if(war){const have=S.fleets.filter(f=>f.owner===e.id).reduce((a,f)=>a+(f.ships.troop||0),0)+mine.reduce((a,s)=>a+s.queue.filter(q=>q.t==='troop').length,0),want=Math.max(e.wantTroops||0,3);let k=want-have;mine.filter(s=>(s.bld||{}).yard&&canBuildAt(e,s,'troop')).forEach(s=>{if(k<=0)return;if(!s.queue.some(q=>q.t==='troop')){s.queue.unshift({t:'troop',p:0});k--}})}
- S.empires.forEach(o=>{if(o.id===e.id||!o.alive||!atWar(e.id,o.id))return;const d=D(e.id,o.id);if(S.turn-d.since>25&&empPower(e)<empPower(o)*1.2&&e.credits>reserve+250&&Math.random()<.15){const pay=Math.round(Math.min(e.credits*.25,600));e.credits-=pay;o.credits+=pay;d.rel+=20;if(o.ai||Math.random()<.5){makePeace(e.id,o.id);note(o.id,`The ${e.short} paid ${pay} credits for peace.`,'dip')}else offer(e.id,o.id,'peace')}})}
-function aiGift(e,s){const c=giftCost(e,s);if(s.minor.kind==='primitive'){if(e.credits>260&&Math.random()<.15){e.credits-=UPLIFT;uplift(e,s)}return}if(e.credits<c)return;e.credits-=c;giftMinor(e,s)}
+ S.empires.forEach(o=>{if(o.id===e.id||!o.alive||!atWar(e.id,o.id))return;const d=D(e.id,o.id);if(S.turn-d.since>25&&empPower(e)<empPower(o)*1.2&&e.credits>reserve+250&&grand()<.15){const pay=Math.round(Math.min(e.credits*.25,600));e.credits-=pay;o.credits+=pay;d.rel+=20;if(o.ai||grand()<.5){makePeace(e.id,o.id);note(o.id,`The ${e.short} paid ${pay} credits for peace.`,'dip')}else offer(e.id,o.id,'peace')}})}
+function aiGift(e,s){const c=giftCost(e,s);if(s.minor.kind==='primitive'){if(e.credits>260&&grand()<.15){e.credits-=UPLIFT;uplift(e,s)}return}if(e.credits<c)return;e.credits-=c;giftMinor(e,s)}
 // ---- AI audit trail: posture, candidates, chosen actions and fleet assignments per turn (kept in memory, last 12 turns) ----
 const AITR={turns:{}};
 function aiTr(e,k,d){if(AITR.last!=null&&S.turn<AITR.last)AITR.turns={};AITR.last=S.turn;const T=AITR.turns[S.turn]||(AITR.turns[S.turn]={});(T[e.id]=T[e.id]||[]).push(Object.assign({k},d));const ks=Object.keys(AITR.turns);if(ks.length>12)delete AITR.turns[ks[0]]}
@@ -1481,10 +1490,10 @@ function aiTurn0(e){
  const atWarAny=S.empires.some(o=>atWar(e.id,o.id));
  mine.forEach(s=>{if((s.loy??60)<(atWarAny?15:30)&&s.home!==e.id&&!(s.ml&&S.turn<s.ml)&&e.credits>80){e.credits-=FEST;startProg(s,e)}});
  e.resShare=atWarAny?.35:.45;
- {const fp=foodPlan(e);mine.forEach(s=>{let idl=idleW(s)-s.queue.filter(q=>BUILD[q.t]&&BUILD[q.t].lvl).length;for(let i=0;i<2&&idl>0&&s.queue.length<8;i++){const tot=Math.max(1,nbAll(s)),tg={fac:atWarAny?.5:.42,lab:atWarAny?.25:.33,intc:e.trait==='spy'?.1:.06,farm:0,pow:0};let k=fp.pool<fp.need*.9&&canBuildAt(e,s,'farm')?'farm':nb(s,'fac')<Math.max(2,tot*.4)&&canBuildAt(e,s,'fac')?'fac':fp.pool<fp.need+1&&canBuildAt(e,s,'farm')?'farm':enNeed(s)>enOut(s)-1?'pow':['fac','lab','intc'].sort((x,y)=>(tg[y]-nb(s,y)/tot)-(tg[x]-nb(s,x)/tot))[0];if(!canBuildAt(e,s,k))break;s.queue.unshift({t:k,p:0});idl--;if(k==='farm')fp.pool+=3}if(!s.queue.some(q=>BUILD[q.t]&&BUILD[q.t].upg)){const up=['fac','lab','farm','pow','intc'].find(b=>canBuildAt(e,s,'u_'+b)&&bestT(e,b)-lv(s,b)>=(b==='fac'||b==='lab'?1:2)&&itemCost('u_'+b,e,s)<out(s,e).ind*30);if(up&&s.queue.length<8&&!(atWarAny&&(s.bld||{}).yard)&&Math.random()<.35)s.queue.splice(Math.min(1,s.queue.length),0,{t:'u_'+up,p:0})}})}
+ {const fp=foodPlan(e);mine.forEach(s=>{let idl=idleW(s)-s.queue.filter(q=>BUILD[q.t]&&BUILD[q.t].lvl).length;for(let i=0;i<2&&idl>0&&s.queue.length<8;i++){const tot=Math.max(1,nbAll(s)),tg={fac:atWarAny?.5:.42,lab:atWarAny?.25:.33,intc:e.trait==='spy'?.1:.06,farm:0,pow:0};let k=fp.pool<fp.need*.9&&canBuildAt(e,s,'farm')?'farm':nb(s,'fac')<Math.max(2,tot*.4)&&canBuildAt(e,s,'fac')?'fac':fp.pool<fp.need+1&&canBuildAt(e,s,'farm')?'farm':enNeed(s)>enOut(s)-1?'pow':['fac','lab','intc'].sort((x,y)=>(tg[y]-nb(s,y)/tot)-(tg[x]-nb(s,x)/tot))[0];if(!canBuildAt(e,s,k))break;s.queue.unshift({t:k,p:0});idl--;if(k==='farm')fp.pool+=3}if(!s.queue.some(q=>BUILD[q.t]&&BUILD[q.t].upg)){const up=['fac','lab','farm','pow','intc'].find(b=>canBuildAt(e,s,'u_'+b)&&bestT(e,b)-lv(s,b)>=(b==='fac'||b==='lab'?1:2)&&itemCost('u_'+b,e,s)<out(s,e).ind*30);if(up&&s.queue.length<8&&!(atWarAny&&(s.bld||{}).yard)&&grand()<.35)s.queue.splice(Math.min(1,s.queue.length),0,{t:'u_'+up,p:0})}})}
  if(canBuild(e,'cship')&&!have('cship')&&!mine.some(m=>m.queue.some(q=>q.t==='cship'))&&farFoe(e)&&S.bases.filter(b=>b.owner===e.id).length<8){const bs=mine.filter(m=>canBuildAt(e,m,'cship')).sort((a,b)=>b.pop-a.pop)[0];if(bs)bs.queue.unshift({t:'cship',p:0})}
  mine.forEach(s=>{if(s.queue.length&&s.queue.length<6&&S.turn<120&&s.pop>=10&&targets.length>have('colony')+mine.reduce((a,m)=>a+m.queue.filter(q=>q.t==='colony').length,0)&&have('colony')<2&&!s.queue.some(q=>q.t==='colony'||(SHIPS[q.t]&&q.p>0))&&canBuildAt(e,s,'colony')){s.queue.unshift({t:'colony',p:0});return}// colony ships jump the structure queue early on
-  if(s.queue.length)return;let t;const r=Math.random();
+  if(s.queue.length)return;let t;const r=grand();
   if(targets.length>have('colony')&&have('colony')<2&&s.pop>=10)t='colony';
   else if(have('scout')<((e.trait==='dip'||e.trait==='spy')&&S.turn<50?2:1)&&S.turn<50)t='scout';
   else if(e.trait==='cr'&&have('freighter')<Math.ceil(mine.length/2)&&r<.35)t='freighter';
@@ -1492,11 +1501,11 @@ function aiTurn0(e){
   if(YD[t]&&t!=='troop'&&vsUsed(e)>=vsInc(e))t=s.dep&&canBuildAt(e,s,'mine')?'mine':canBuildAt(e,s,'habitat')?'habitat':'defense';
   if(WAR.includes(t)&&t!=='troop'){const tt=totals(e);if(tt.upk>tt.cr*.35)t=s.dep&&canBuildAt(e,s,'mine')?'mine':'defense'}
   if(SHIPS[t]&&YD[t]&&!canBuildAt(e,s,t)){const y=s.bld&&s.bld.yard?'ayard':'yard';t=canBuildAt(e,s,y)?y:canBuildAt(e,s,'frigate')?'frigate':'defense'}
-  {const w=wk(s),idl=idleW(s),full=['food','ind','res','en','int'].filter(k=>w[k]>=pst(s,k)),k=full.length?KB[full[0]]:enNeed(s)>enOut(s)?'pow':null;if(k&&canBuildAt(e,s,k)&&Math.random()<(idl>0?.8:atWarAny?.15:.3))t=k;const up=['fac','lab','farm','pow','intc'].find(b=>canBuildAt(e,s,'u_'+b)&&bestT(e,b)-lv(s,b)>=(b==='fac'||b==='lab'?1:2)&&itemCost('u_'+b,e,s)<out(s,e).ind*30);if(up&&Math.random()<(atWarAny?.25:.55))t='u_'+up}
-  if(canBuild(e,'cship')&&!have('cship')&&S.bases.filter(b=>b.owner===e.id).length<Math.min(4,1+Math.floor(S.turn/40))+(farFoe(e)?2:0)&&Math.random()<(farFoe(e)?.25:.05))t='cship';
-  if(tfNext(s,e)&&canBuild(e,'terra')&&s.maxPop>=5&&!S.fleets.some(f=>f.owner===e.id&&f.ships.terra&&f.x===s.x&&f.y===s.y)&&Math.random()<.1)t='terra';
-  if(s.dep&&canBuildAt(e,s,'mine')&&Math.random()<.7)t='mine';
-  if(s.minor&&canBuildAt(e,s,'mr'+s.minor.cat)&&Math.random()<.6)t='mr'+s.minor.cat;else if(Math.random()<.14){const sbs=Object.keys(BUILD).filter(k=>BUILD[k].once&&BUILD[k].mcat==null&&canBuildAt(e,s,k)),sb=sbs.length?pick(sbs):null;if(sb)t=sb}
+  {const w=wk(s),idl=idleW(s),full=['food','ind','res','en','int'].filter(k=>w[k]>=pst(s,k)),k=full.length?KB[full[0]]:enNeed(s)>enOut(s)?'pow':null;if(k&&canBuildAt(e,s,k)&&grand()<(idl>0?.8:atWarAny?.15:.3))t=k;const up=['fac','lab','farm','pow','intc'].find(b=>canBuildAt(e,s,'u_'+b)&&bestT(e,b)-lv(s,b)>=(b==='fac'||b==='lab'?1:2)&&itemCost('u_'+b,e,s)<out(s,e).ind*30);if(up&&grand()<(atWarAny?.25:.55))t='u_'+up}
+  if(canBuild(e,'cship')&&!have('cship')&&S.bases.filter(b=>b.owner===e.id).length<Math.min(4,1+Math.floor(S.turn/40))+(farFoe(e)?2:0)&&grand()<(farFoe(e)?.25:.05))t='cship';
+  if(tfNext(s,e)&&canBuild(e,'terra')&&s.maxPop>=5&&!S.fleets.some(f=>f.owner===e.id&&f.ships.terra&&f.x===s.x&&f.y===s.y)&&grand()<.1)t='terra';
+  if(s.dep&&canBuildAt(e,s,'mine')&&grand()<.7)t='mine';
+  if(s.minor&&canBuildAt(e,s,'mr'+s.minor.cat)&&grand()<.6)t='mr'+s.minor.cat;else if(grand()<.14){const sbs=Object.keys(BUILD).filter(k=>BUILD[k].once&&BUILD[k].mcat==null&&canBuildAt(e,s,k)),sb=sbs.length?pick(sbs):null;if(sb)t=sb}
   s.queue.push({t,p:0})});
  {const gs=e.trait==='dip'?2:1;for(let gi=0;gi<gs;gi++){if(e.credits<=(e.trait==='dip'?70:130))break;const m=S.systems.filter(s=>s.minor&&s.owner<0&&inRange(e.id,s.x,s.y)&&!s.minor.hostile[e.id]);if(m.length)aiGift(e,m.sort((a,b)=>(b.minor.rel[e.id]||0)-(a.minor.rel[e.id]||0))[0])}}
  aiSpend(e,mine);
@@ -1507,18 +1516,18 @@ function aiTurn0(e){
  const ffR=farFoe(e),fwd=ffR&&S.bases.filter(b=>b.owner===e.id).sort((a,b)=>Math.min(...ffR.map(t=>rdist(t.x,t.y,a.x,a.y)))-Math.min(...ffR.map(t=>rdist(t.x,t.y,b.x,b.y))))[0],rally=stg?{x:stg.x,y:stg.y}:fwd&&Math.min(...ffR.map(t=>rdist(t.x,t.y,fwd.x,fwd.y)))<Math.min(...ffR.map(t=>rdist(t.x,t.y,S.systems[e.home].x,S.systems[e.home].y)))?{x:fwd.x,y:fwd.y}:S.systems[e.home].owner===e.id?S.systems[e.home]:mine.reduce((a,b)=>b.pop>a.pop?b:a);// war fleets stage at the forward outpost and guard it
  const claimed=new Set(fl.filter(f=>f.dest&&f.ships.colony).map(f=>key(f.dest.x,f.dest.y)));
  fl.forEach(f=>{if(f.dest)return;const s=f.ships,war=WAR.some(t=>s[t]);
-   if(s.cship&&!war){if(f.tgtB&&f.x===f.tgtB.x&&f.y===f.tgtB.y){f.mk=1;f.tgtB=null;return}const ob=S.bases.find(b=>b.owner===e.id&&b.lvl===1&&cheb(b.x,b.y,f.x,f.y)<=4&&Math.random()<.4);if(ob){f.tgtB={x:ob.x,y:ob.y};f.dest={x:ob.x,y:ob.y};return}
+   if(s.cship&&!war){if(f.tgtB&&f.x===f.tgtB.x&&f.y===f.tgtB.y){f.mk=1;f.tgtB=null;return}const ob=S.bases.find(b=>b.owner===e.id&&b.lvl===1&&cheb(b.x,b.y,f.x,f.y)<=4&&grand()<.4);if(ob){f.tgtB={x:ob.x,y:ob.y};f.dest={x:ob.x,y:ob.y};return}
     const cs=[],ff=farFoe(e);for(let x=0;x<W;x++)for(let y=0;y<H;y++){if(sysAt(x,y)||hazAt(x,y)||baseAt(x,y)||!inRange(e.id,x,y))continue;const d=mine.reduce((m,w)=>Math.min(m,cheb(w.x,w.y,x,y)),99);if(ff?d>=1:(d>=2&&d<=3))cs.push({x,y,v:ff?Math.min(...ff.map(t=>rdist(t.x,t.y,x,y))):0})}if(ff)cs.sort((a,b)=>a.v-b.v);const c=cs.length?(ff?cs[0]:pick(cs)):null;// at war: push outposts toward enemy worlds that are out of range (BotF AIBldBse)
 if(c){f.tgtB=c;if(c.x!==f.x||c.y!==f.y)f.dest={...c};else f.mk=1}return}
    if(s.terra&&!war){const here=sysAt(f.x,f.y);if(!(here&&here.owner===e.id&&tfNext(here,e))){const t=nearest(mine.filter(x=>tfNext(x,e)&&x.maxPop>=5),f.x,f.y);if(t&&t!==here)f.dest={x:t.x,y:t.y}}return}
   if(s.colony&&!war){const here=sysAt(f.x,f.y),t=aiColTarget(e,f,targets.filter(x=>!claimed.has(key(x.x,x.y))));if(t){claimed.add(key(t.x,t.y));if(t!==here)f.dest={x:t.x,y:t.y}}return}
   if(s.freighter&&!war&&!s.colony&&!s.scout){if(tradeSpot(e.id,sysAt(f.x,f.y)))return;const t=nearest(S.systems.filter(x=>tradeSpot(e.id,x)&&inRange(e.id,x.x,x.y)&&!fl.some(g=>g!==f&&g.ships.freighter&&((g.dest&&g.dest.x===x.x&&g.dest.y===x.y)||(!g.dest&&g.x===x.x&&g.y===x.y)))),f.x,f.y);if(t)f.dest={x:t.x,y:t.y};return}
-  if(s.scout&&!war){const tgt=(e.trait==='dip'||e.trait==='spy')&&Math.random()<.6?S.empires.filter(o=>o.id!==e.id&&o.alive&&!known(e.id,o.id)).map(o=>S.systems[o.home]).sort((a,b)=>cheb(a.x,a.y,f.x,f.y)-cheb(b.x,b.y,f.x,f.y))[0]:null;
+  if(s.scout&&!war){const tgt=(e.trait==='dip'||e.trait==='spy')&&grand()<.6?S.empires.filter(o=>o.id!==e.id&&o.alive&&!known(e.id,o.id)).map(o=>S.systems[o.home]).sort((a,b)=>cheb(a.x,a.y,f.x,f.y)-cheb(b.x,b.y,f.x,f.y))[0]:null;
    if(tgt){const dx=Math.sign(tgt.x-f.x),dy=Math.sign(tgt.y-f.y);for(let k=4;k>0;k--){const x=clamp(f.x+dx*k,0,W-1),y=clamp(f.y+dy*k,0,H-1);if(inRange(e.id,x,y,2)&&!hazAt(x,y)&&(x!==f.x||y!==f.y)){f.dest={x,y};return}}}
    for(let i=0;i<20;i++){const x=rnd(W),y=rnd(H);if(inRange(e.id,x,y,2)&&cheb(x,y,f.x,f.y)>2&&!hazAt(x,y)){f.dest={x,y};break}}return}
   if(!f.order||f.order==='none')f.order=war?'intercept':'avoid';
-  if(war&&f.order==='raid'){if(Math.random()<.85)return;f.order='intercept'}
-  if(war&&e.tech.comp>=3&&(e.trait==='atk'||e.trait==='spy')&&!s.troop&&Math.random()<.08){const L=lanes().filter(l=>l.a!==e.id&&l.b!==e.id&&[l.a,l.b].every(v=>!['alliance','treaty'].includes(D(e.id,v).state)));
+  if(war&&f.order==='raid'){if(grand()<.85)return;f.order='intercept'}
+  if(war&&e.tech.comp>=3&&(e.trait==='atk'||e.trait==='spy')&&!s.troop&&grand()<.08){const L=lanes().filter(l=>l.a!==e.id&&l.b!==e.id&&[l.a,l.b].every(v=>!['alliance','treaty'].includes(D(e.id,v).state)));
    const c=nearest(L.flatMap(l=>l.cells).filter(c=>inRange(e.id,c.x,c.y)&&!sysAt(c.x,c.y)&&!hazAt(c.x,c.y)),f.x,f.y);if(c){if(shipTypes(s).some(t=>SHIPS[t].cloak)){f.cloak='off';f.decloakT=S.turn}f.dest={x:c.x,y:c.y};f.route=[];f.order='raid';return}}
   if(shipTypes(s).some(t=>SHIPS[t].cloak)&&f.cloak!=='off'&&shipTypes(s).length>1){f.cloak='off';f.decloakT=S.turn}
   {const here=sysAt(f.x,f.y);if(here&&here.owner!==e.id&&((here.owner>=0&&atWar(e.id,here.owner))||(here.owner<0&&here.minor&&(here.minor.hostile||{})[e.id]))){const ep=S.fleets.filter(o=>o.owner===here.owner&&o.x===here.x&&o.y===here.y&&armed(o)).reduce((a,o)=>a+power(o.ships,S.empires[o.owner]||e),0);
@@ -1552,7 +1561,7 @@ function applyAction(eid,a){const e=S.empires[eid];if(!e||!e.alive)return;const 
    if(a.kind==='peace')makePeace(eid,a.t);else if(a.kind==='treaty')makeTreaty(eid,a.t);else if(a.kind==='alliance')makeAlliance(eid,a.t);else if(a.kind==='trade'||a.kind==='research')setAgreement(eid,a.t,a.kind,true);else if(a.kind==='techx')techExchange(eid,a.t);
    else if(a.kind==='tribute'){const amt=Math.max(0,Math.min(o.amt,e.credits));e.credits-=amt;t.credits+=amt;D(eid,a.t).rel+=5;note(eid,`You paid ${Math.round(amt)} credits to the ${t.short}.`,'dip');note(a.t,`The ${who(e)} paid your tribute of ${Math.round(amt)} credits.`,'dip')}break}
   case'decline':{S.offers=S.offers.filter(o=>!(o.from===a.t&&o.to===eid&&o.type===a.kind));D(eid,a.t).rel-=a.kind==='tribute'?12:5;note(a.t,`The ${who(e)} declined your ${a.kind==='tribute'?'demand':'proposal'}.`,'dip');
-   if(a.kind==='tribute'&&t.ai&&t.aggr>1.1&&Math.random()<.4&&!atWar(eid,a.t))declareWar(a.t,eid);break}}}
+   if(a.kind==='tribute'&&t.ai&&t.aggr>1.1&&grand()<.4&&!atWar(eid,a.t))declareWar(a.t,eid);break}}}
 function applyOrders(eid,d){const e=S.empires[eid];if(!e||!e.alive||e.ai)return;
  Object.assign(e,{credits:d.credits,intel:d.intel,alloc:d.alloc,wpn:d.wpn,ffoc:d.ffoc,intelPct:d.intelPct,nf:Math.max(e.nf||0,d.nf||0)});
  (d.systems||[]).forEach(x=>{const s=S.systems[x.id];if(s&&s.owner===eid){s.queue=x.queue||[];s.focus=x.focus||'ind';if(x.work)s.work=x.work;s.manual=!!x.manual;s.off=x.off||{};normWork(s);calcPow(s)}});if(d.vs!=null)e.vs=d.vs;if(d.ia)e.ia=d.ia;
@@ -1585,7 +1594,7 @@ function loyalty(){S.systems.forEach(s=>{if(s.owner<0)return;const e=S.empires[s
  const B=base*2,M=s.loy*2,LV=M>B?Math.ceil((M-B)/19):0,cap=100-base*.05;const mmV=moraleMM(s),lvOf=m=>m>B?Math.ceil((m-B)/19):0;let d=(mmV-LV)/2;{const M2=M+2*d,L2=lvOf(M2);if(L2!==LV&&d!==0){const d2=(mmV-L2)/2;d=d>0?Math.max(0,Math.min(d,d2)):Math.min(0,Math.max(d,d2))}}// BotF: +4 at 117 gives only +2if(s.home===s.owner)d*=1.5;
  s.loy=Math.min(cap,clamp(s.loy+d,0,100));if(bOn(s,'reed')&&s.loy<50)s.loy=50;{const fl=bfx(s,'floor');if(fl&&s.loy<fl)s.loy=Math.min(fl,Math.max(...Object.keys(s.bld||{}).filter(b=>BUILD[b]&&BUILD[b].fx&&BUILD[b].fx.floor&&bOn(s,b)).map(b=>BUILD[b].fx.floor)))}
  if(!mi)moraleEvent(s,e);
- if(mi&&(s.loy<20&&Math.random()<(20-s.loy)/100||s.minor.joined&&(s.minor.rel[s.owner]??100)<15)){const prev=s.owner,c=MCAT[s.minor.cat],was=s.minor.joined;s.owner=-1;s.queue=[];s.minor.joined=false;morEv(prev,'rebel');s.minor.rel[prev]=was?30:0;if(!was)s.minor.hostile[prev]=true;s.defMax=Math.max(s.defMax,MKIND[s.minor.kind].def);s.defense=s.defMax*.6;delete s.loy;
+ if(mi&&(s.loy<20&&grand()<(20-s.loy)/100||s.minor.joined&&(s.minor.rel[s.owner]??100)<15)){const prev=s.owner,c=MCAT[s.minor.cat],was=s.minor.joined;s.owner=-1;s.queue=[];s.minor.joined=false;morEv(prev,'rebel');s.minor.rel[prev]=was?30:0;if(!was)s.minor.hostile[prev]=true;s.defMax=Math.max(s.defMax,MKIND[s.minor.kind].def);s.defense=s.defMax*.6;delete s.loy;
   note(prev,`The ${s.minor.name} of ${s.name} have ${was?'left your empire':'risen in rebellion and thrown out your garrison'}! You lose the ${c.tech}.`,'war',s.x,s.y);
   humansAll().forEach(h=>{if(h.id!==prev&&seen(h.id,s.x,s.y))note(h.id,`The ${s.minor.name} have ${was?'left':'rebelled against'} the ${e.short} and are independent again.`,'war',s.x,s.y)})}})}
 function evNote(s,m){humansAll().forEach(h=>{if(h.id===s.owner)note(h.id,m,'event',s.x,s.y);else if(seen(h.id,s.x,s.y))note(h.id,'News: '+m,'event',s.x,s.y)})}
@@ -1600,7 +1609,7 @@ function rebelSys(s,why){const prev=s.owner,e=S.empires[prev];if(prev<0||!e)retu
  humansAll().forEach(h=>{if(h.id!==prev&&seen(h.id,s.x,s.y))note(h.id,`${s.name} has broken away from the ${e.short}.`,'war',s.x,s.y)})}
 function botfEvents(){if(OPT().events===false)return;const dk=OPT().diff||'normal',dv=EVDIV[dk]||1800;if(S.turn<(EVDLY[dk]??30))return;const gate={};
  S.systems.forEach(s=>{if(!(s.owner>=0||(s.minor&&s.owner<0)))return;const k=EVSEL[rnd(dv)];if(!k)return;const own=s.owner>=0?S.empires[s.owner]:null;
-  if(own){if(own.lastEv!=null&&S.turn-own.lastEv<10&&(gate[own.id]??(gate[own.id]=Math.random()<.4)))return}
+  if(own){if(own.lastEv!=null&&S.turn-own.lastEv<10&&(gate[own.id]??(gate[own.id]=grand()<.4)))return}
   if((k==='rebel'||k==='terror'||k==='melt')&&!own)return;
   if(own){own.evN=own.evT===S.turn?(own.evN||0):0;own.evT=S.turn;if(own.evN>=2)return}const safe=own&&ab(own.id).safe&&['comet','nova','quake','plague'].includes(k);let m='';
   if(safe)m=`Disaster threatened ${s.name}, but its planetary shields held. No harm done.`;
@@ -1616,24 +1625,24 @@ own.lastEv=S.turn;return}
   else if(k==='immig'){const pc=5+5*rnd(5),g=Math.min(Math.max(0,(own?maxP(s):s.maxPop)-s.pop),s.pop*pc/100);if(g<=0)return;s.pop+=g;m=`An immigration boom on ${s.name}: settlers arrive in their thousands (+${Math.round(g*10)} population).`}
   else if(k==='melt'){const n=killBld(s,1+rnd(2),'pow');if(!n)return;m=`An energy plant meltdown on ${s.name} destroyed ${n} power plant${n>1?'s':''}.`}
   if(own){own.lastEv=S.turn;own.evN=(own.evN||0)+1}if(m)evNote(s,m)})}
-function colRebel(){S.systems.forEach(s=>{if(s.owner<0||s.minor||s.home===s.owner||(s.loy??50)>=12.5)return;if(worlds(s.owner).length<2)return;if(Math.random()<1/Math.max(10,s.loy*2))rebelSys(s,'low')})}
+function colRebel(){S.systems.forEach(s=>{if(s.owner<0||s.minor||s.home===s.owner||(s.loy??50)>=12.5)return;if(worlds(s.owner).length<2)return;if(grand()<1/Math.max(10,s.loy*2))rebelSys(s,'low')})}
 function minorGrowth(){S.systems.forEach(s=>{if(!s.minor)return;const m=s.minor;
  if(m.el==null){m.el=m.kind==='primitive'?1:m.kind==='spacefaring'?6:3;m.gi=rnd(30);m.gr=MGR[m.gi];m.ipn=Math.round(s.pop*10)}
  if(m.gi==null){m.gi=rnd(30);m.gr=MGR[m.gi]}if(m.space==null&&m.kind==='spacefaring'){m.space=true;m.ships=m.ships??1+rnd(4)}
  if(s.owner<0&&S.fleets.some(f=>f.owner>=0&&armed(f)&&cheb(f.x,f.y,s.x,s.y)<=2&&!(m.tr&&m.tr[f.owner]==='affil')&&(m.rel[f.owner]??0)<60))m.thr=S.turn;// armed strangers nearby
  if(S.turn>=3)m.ipn=Math.min(1e6,Math.floor((m.ipn||s.pop*10)*(1+.1*m.gr)));// BotF internal population number
- if(m.el>=10)return;const T=.306*(m.el+3)*(18-MS1[m.gi])/MS2[m.gi];if(Math.random()>=1/T)return;// BotF advance time ~0.306(EL+2)(18-S1)/S2
+ if(m.el>=10)return;const T=.306*(m.el+3)*(18-MS1[m.gi])/MS2[m.gi];if(grand()>=1/T)return;// BotF advance time ~0.306(EL+2)(18-S1)/S2
  m.el++;delete m.tl;const was=m.kind;if(s.owner>=0)return;// members keep evolving silently
- if(m.el>=5&&!m.space){const threat=Object.values(m.hostile||{}).some(Boolean)||(m.thr&&S.turn-m.thr<25),prot=Object.keys(m.tr||{}).some(k=>m.tr[k]&&(m.rel[k]??0)>=60);m.space=Math.random()<Math.min(.97,Math.max(.03,MSPC[m.trait]+(threat?.35:0)-(prot?.2:0)));if(m.space){m.ships=1+rnd(4);S.empires.forEach(e=>{if(e.alive&&!e.ai&&metM(e.id,s))note(e.id,`The ${m.name} have launched their first starships${threat?' — they feel threatened':''}.`,'diplo',s.x,s.y)})}}
+ if(m.el>=5&&!m.space){const threat=Object.values(m.hostile||{}).some(Boolean)||(m.thr&&S.turn-m.thr<25),prot=Object.keys(m.tr||{}).some(k=>m.tr[k]&&(m.rel[k]??0)>=60);m.space=grand()<Math.min(.97,Math.max(.03,MSPC[m.trait]+(threat?.35:0)-(prot?.2:0)));if(m.space){m.ships=1+rnd(4);S.empires.forEach(e=>{if(e.alive&&!e.ai&&metM(e.id,s))note(e.id,`The ${m.name} have launched their first starships${threat?' — they feel threatened':''}.`,'diplo',s.x,s.y)})}}
  else if(m.space&&s.pop>=6.1)m.ships=Math.min(12,(m.ships||0)+1+rnd(4));// BotF: 1-4 ships per advance once pop >= 61
  m.kind=elKind(m.el,m);s.pop=Math.max(s.pop,Math.min(m.ipn/10,s.maxPop));const ob=3*(1+rnd(6));s.defMax=(s.defMax||0)+ob;s.defense=Math.min(s.defMax,(s.defense||0)+ob);
  S.empires.forEach(e=>{if(e.alive&&!e.ai&&metM(e.id,s))note(e.id,`The ${m.name} have advanced to evolution level ${m.el}${m.kind!==was?` and are now ${MKIND[m.kind].n.toLowerCase()}`:''}.`,'diplo',s.x,s.y)})})}
-function randomEvent(){botfEvents();if(OPT().events===false||Math.random()>.03*((DIFFS[OPT().diff]||DIFFS.normal).ev))return;const tot=EVENTS.reduce((a,e)=>a+e.w,0);let r=Math.random()*tot,ev=EVENTS[0];for(const e of EVENTS){if((r-=e.w)<0){ev=e;break}}
+function randomEvent(){botfEvents();if(OPT().events===false||grand()>.03*((DIFFS[OPT().diff]||DIFFS.normal).ev))return;const tot=EVENTS.reduce((a,e)=>a+e.w,0);let r=grand()*tot,ev=EVENTS[0];for(const e of EVENTS){if((r-=e.w)<0){ev=e;break}}
  const inh=S.systems.filter(s=>s.owner>=0||(s.minor&&s.owner<0)),own=S.systems.filter(s=>s.owner>=0);let s,m;
  const shielded=x=>x.owner>=0&&ab(x.owner).safe;
  if((ev.k==='comet'||ev.k==='plague')&&(s=pick(inh))&&shielded(s)){m=`A ${ev.k==='comet'?'comet':'plague'} threatened ${s.name}, but its planetary shields held. No harm done.`}
- else if(ev.k==='comet'){s=pick(inh);s.pop=Math.max(1,s.pop*(.65+Math.random()*.15));s.defense*=.5;if(s.queue[0])s.queue[0].p*=.5;m=`A comet struck ${s.name}! Cities burned, the population fell and orbital defences were damaged.`}
- else if(ev.k==='flare'){const c=S.systems.filter(x=>x.owner>=0||S.fleets.some(f=>f.x===x.x&&f.y===x.y));s=pick(c.length?c:inh);let lost=0;S.fleets.forEach(f=>{if(f.x!==s.x||f.y!==s.y)return;for(const t in f.ships){let n=f.ships[t];for(let i=0;i<n;i++)if(Math.random()<.3){f.ships[t]--;lost++}}});s.defense*=.4;
+ else if(ev.k==='comet'){s=pick(inh);s.pop=Math.max(1,s.pop*(.65+grand()*.15));s.defense*=.5;if(s.queue[0])s.queue[0].p*=.5;m=`A comet struck ${s.name}! Cities burned, the population fell and orbital defences were damaged.`}
+ else if(ev.k==='flare'){const c=S.systems.filter(x=>x.owner>=0||S.fleets.some(f=>f.x===x.x&&f.y===x.y));s=pick(c.length?c:inh);let lost=0;S.fleets.forEach(f=>{if(f.x!==s.x||f.y!==s.y)return;for(const t in f.ships){let n=f.ships[t];for(let i=0;i<n;i++)if(grand()<.3){f.ships[t]--;lost++}}});s.defense*=.4;
   m=`The star of ${s.name} erupted in a violent solar flare. ${lost?lost+' ship'+(lost>1?'s were':' was')+' lost and ':''}defences were knocked offline.`}
  else if(ev.k==='plague'){s=pick(inh);s.pop=Math.max(1,s.pop*.75);m=`A plague swept through ${s.name}, killing a quarter of the population.`}
  else{s=pick(own);const e=S.empires[s.owner];
@@ -1649,15 +1658,104 @@ function allyVic(alive,hab){for(const e of alive){const g=alive.filter(o=>o.id==
 function resolveTurn(){resolveA();resolveB()}
 function encList(P){const out=[];[...new Set(S.fleets.filter(f=>f.owner===P&&count(f)>0&&!cloakOn(f)).map(f=>key(f.x,f.y)))].forEach(k=>{const[x,y]=k.split(',').map(Number),sys=sysAt(x,y);
  const foeF=S.fleets.filter(f=>f.x===x&&f.y===y&&f.owner>=0&&f.owner!==P&&count(f)>0&&atWar(P,f.owner)&&(!cloakOn(f)||detects(P,f))),foeS=!!(sys&&sys.owner>=0&&sys.owner!==P&&atWar(P,sys.owner)&&sys.defense>0),mn=!!(sys&&sys.owner<0&&sys.minor&&sys.minor.kind==='spacefaring'&&sys.defense>0&&sys.minor.hostile&&sys.minor.hostile[P]);
- if(!foeF.length&&!foeS&&!mn)return;out.push({x,y,os:[...new Set(foeF.map(f=>f.owner).concat(foeS?[sys.owner]:[]))],mn,mine:S.fleets.filter(f=>f.owner===P&&f.x===x&&f.y===y&&count(f)>0).map(f=>f.id),foe:foeF.map(f=>f.id),sysO:foeS?sys.owner:null,c:'auto'})});return out}
-function aiHails(o,en){const P=S.player,mine=S.fleets.filter(f=>en.mine.includes(f.id)),th=S.fleets.filter(f=>en.foe.includes(f.id)&&f.owner===o),sd=en.sysO===o?(sysAt(en.x,en.y).defense||0)*3:0,a=fpow(th)+sd,b=fpow(mine);if(D(o,P).state==='war'&&a>b*.6)return false;return Math.random()<(a<b*.6?.8:.35)}
-function encApply(){const skip=new Set(),P=S.player;(S.encP||[]).forEach(en=>{const k=key(en.x,en.y),w=where(en.x,en.y,P);
- if(en.c==='fight')S.fleets.forEach(f=>{if(en.mine.includes(f.id))f._fight=1});
+ if(!foeF.length&&!foeS&&!mn)return;out.push({x,y,os:[...new Set(foeF.map(f=>f.owner).concat(foeS?[sys.owner]:[]))],mn,mine:S.fleets.filter(f=>f.owner===P&&f.x===x&&f.y===y&&count(f)>0).map(f=>f.id),foe:foeF.map(f=>f.id),sysO:foeS?sys.owner:null,c:'auto'})});out.forEach((en,i)=>{en.id=S.turn+'.'+i;en.seed=encSeed(en)});return out}
+function aiHails(o,en){const P=S.player,mine=S.fleets.filter(f=>en.mine.includes(f.id)),th=S.fleets.filter(f=>en.foe.includes(f.id)&&f.owner===o),sd=en.sysO===o?(sysAt(en.x,en.y).defense||0)*3:0,a=fpow(th)+sd,b=fpow(mine);if(D(o,P).state==='war'&&a>b*.6)return false;return grand()<(a<b*.6?.8:.35)}
+function encApply(){const skip=new Set(),P=S.player;(S.encP||[]).forEach(en=>{if(en.done)return;const k=key(en.x,en.y),w=where(en.x,en.y,P);
+ if(en.c==='fight'||en.c==='cmd'||en.c==='watch')S.fleets.forEach(f=>{if(en.mine.includes(f.id))f._fight=1});
  if(en.c==='hail'){const ok=!en.mn&&en.os.every(o=>aiHails(o,en));if(ok){skip.add(k);note(P,`At ${w} both sides exchanged hails and stood down. No shots were fired.`,'battle',en.x,en.y)}else note(P,en.mn?`The natives at ${w} ignored your hail and opened fire.`:`The ${en.os.map(o=>S.empires[o].short).join(' and ')} ignored your hail at ${w} and attacked.`,'battle',en.x,en.y)}});return skip}
-function encModal(){const P=S.player,E=S.encP||[];modal(`<h2>Encounter${E.length>1?'s':''}</h2><p class="muted small">Your ships have met hostile forces. Hail to try to avoid a fight (it only works if every side agrees), Fight to engage even if a fleet is set to Avoid, or Auto to follow each fleet's standing orders.</p>${E.map((en,i)=>{const mine=S.fleets.filter(f=>en.mine.includes(f.id)),foe=S.fleets.filter(f=>en.foe.includes(f.id)),n=a=>a.reduce((t,f)=>t+count(f),0);
- const wh=where(en.x,en.y,P);return`<div class="card enc"><b>${esc(wh.charAt(0).toUpperCase()+wh.slice(1))}</b><div class="small">Yours: ${mine.map(f=>esc(f.name)).join(', ')} · ${n(mine)} ship${n(mine)>1?'s':''}</div><div class="small" style="color:var(--war)">Facing: ${[...en.os.map(o=>S.empires[o].name),en.mn?'hostile natives':''].filter(Boolean).join(', ')}${foe.length?` · ${n(foe)} ship${n(foe)>1?'s':''}`:''}${en.sysO!=null?' · system defences':''}</div>
- <div class="row tight">${['hail','fight','auto'].map(c=>`<button class="chip${en.c===c?' on':''}" data-a="encC" data-i="${i}" data-o="${c}">${{hail:'Hail',fight:'Fight',auto:'Auto'}[c]}</button>`).join('')}</div></div>`}).join('')}
- <label class="chk"><input type="checkbox" data-a="askenc" ${UI.askEnc?'checked':''}> Ask me when my fleets meet hostile forces</label><button class="btn pri wide" data-a="encGo">Continue turn</button>`)}
+function encModal(){const P=S.player,E=S.encP||[],left=E.some(en=>!en.done&&(en.c==='cmd'||en.c==='watch'));modal(`<h2>Encounter${E.length>1?'s':''}</h2><p class="muted small">Your ships have met hostile forces. <b>Hail</b> to try to avoid a fight (it only works if every side agrees). <b>Command</b> the battle yourself, turn by turn. <b>Watch</b> it play out with both fleets under AI command. <b>Auto</b> settles it instantly by each fleet's standing orders.</p>${E.map((en,i)=>{const mine=S.fleets.filter(f=>en.mine.includes(f.id)),foe=S.fleets.filter(f=>en.foe.includes(f.id)),n=a=>a.reduce((t,f)=>t+count(f),0);
+ const wh=where(en.x,en.y,P),r=en.res;return`<div class="card enc"><b>${esc(wh.charAt(0).toUpperCase()+wh.slice(1))}</b><div class="small">Yours: ${mine.map(f=>esc(f.name)).join(', ')||'none left'} · ${n(mine)} ship${n(mine)===1?'':'s'}</div><div class="small" style="color:var(--war)">Facing: ${[...en.os.map(o=>S.empires[o].name),en.mn?'hostile natives':''].filter(Boolean).join(', ')}${foe.length?` · ${n(foe)} ship${n(foe)===1?'':'s'}`:''}${en.sysO!=null?' · system defences':''}</div>
+ ${en.done&&r?`<div class="small"><b style="color:${r.winner==='you'?'var(--ok)':r.winner==='them'?'var(--war)':'inherit'}">${r.winner==='you'?'Victory':r.winner==='them'?'Defeat':r.winner==='none'?'No contact':'Stalemate'}</b>${r.turns?` after ${r.turns} turn${r.turns>1?'s':''}`:''}${r.lostA!=null?` · you lost ${r.lostA}, they lost ${r.lostB}`:''}${r.took?` · ${r.took} taken as prizes`:''}${r.lostTaken?` · ${r.lostTaken} of yours captured`:''}</div>`:`<div class="row tight">${['hail','cmd','watch','auto'].map(c=>`<button class="chip${(en.c==='fight'?'auto':en.c)===c?' on':''}" data-a="encC" data-i="${i}" data-o="${c}">${{hail:'Hail',cmd:'Command',watch:'Watch',auto:'Auto'}[c]}</button>`).join('')}</div>`}</div>`}).join('')}
+ <label class="chk"><input type="checkbox" data-a="askenc" ${UI.askEnc?'checked':''}> Ask me when my fleets meet hostile forces</label><button class="btn pri wide" data-a="encGo">${left?'Go to battle':'Continue turn'}</button>`)}
+// ---- strategic battles fought in the tactical engine (Command / Watch) ----
+// One encounter = the player's fleets in a sector against every hostile force there (fleets, system defences, a starbase or outpost, armed natives).
+// The battle is seeded from the saved game RNG, so watching it, skipping it or re-running it after an interruption gives the same result.
+const ENC_ENV={nebula:'nebula',neutron:'neutron_star',blackhole:'black_hole',xpulsar:'pulsar',rpulsar:'pulsar'};
+function encRig(D,fac,t){const p=typeof bvShipPick==='function'?bvShipPick(D,fac,t):null;if(p&&p.gt===t)return p.id;for(const id in D.rigs){const r=D.rigs[id];if(r.f===fac&&(r.gt===t||(r.also||[]).includes(t)))return +id}for(const id in D.rigs){if(D.rigs[id].gt===t)return +id}return p?p.id:null}
+function encForces(en){const P=S.player,x=en.x,y=en.y,sys=sysAt(x,y);
+ const mine=S.fleets.filter(f=>f.owner===P&&f.x===x&&f.y===y&&count(f)>0&&en.mine.includes(f.id));
+ const foe=S.fleets.filter(f=>f.x===x&&f.y===y&&count(f)>0&&en.foe.includes(f.id)&&f.owner!==P&&atWar(P,f.owner));
+ const sysO=sys&&sys.owner>=0&&sys.owner!==P&&atWar(P,sys.owner)&&sys.defense>0?sys.owner:null;
+ const myDef=!!(sys&&sys.owner===P&&sys.defense>0);
+ const mn=sys&&sys.owner<0&&sys.minor&&sys.minor.kind==='spacefaring'&&sys.defense>0&&sys.minor.hostile&&sys.minor.hostile[P]?sys.minor:null;
+ const bs=(S.bases||[]).find(b=>b.x===x&&b.y===y&&b.def>0&&b.owner!==P&&atWar(P,b.owner))||null;
+ const myBs=(S.bases||[]).find(b=>b.x===x&&b.y===y&&b.def>0&&b.owner===P)||null;
+ return {P,x,y,sys,mine,foe,sysO,myDef,mn,bs,myBs}}
+const encFac=o=>o<0?'minor':(S.empires[o].trait||'ord');
+const encEM=o=>o===-1?{tech:{weap:3,energy:3,cons:3},trait:''}:S.empires[o];
+function encScenario(en,D){const F=encForces(en),P=F.P,Ep=S.empires[P],ships={A:[],B:[]},site={A:[],B:[]};
+ const add=(sd,f)=>{const E=encEM(f.owner),cl=cloakOn(f);for(const t in f.ships){const n=f.ships[t];if(!n)continue;const st=SHIPS[t],rf=rsf(t,E);
+   ships[sd].push({shipId:encRig(D,encFac(f.owner),t),gameType:t,count:n,fid:f.id,t,own:f.owner,crew:rankOf(f.xp||0).toLowerCase(),power:'balanced',hull:clamp(1-(f.wear||0),.05,1),
+    atk:st.atk*rf.a*(1+(f.xp||0)/200)*(STA[f.stance]||STA.assault).a*atkM(E),hp:st.hp*(st.atk>0?1.15:.9)*hullM(E)*rf.h,cloaked:!!(cl&&st.cloak)})}};
+ F.mine.forEach(f=>add('A',f));F.foe.forEach(f=>add('B',f));
+ // planetary defences become a ring of batteries (attack and toughness follow the auto-resolver: 60% of defence as attack, damage to defences halved)
+ const bat=(sd,own,role,d,mul,z)=>{const n=clamp(Math.ceil(d/15),1,8);site[sd].push({shipId:217,gameType:'battery',count:n,role,own,atk:d*.6*mul/n,hp:2*d*(own>=0&&bOn(F.sys,'pshield')?2:1)/n,atKm:[0,0,z],ringKm:2.5,crew:'regular',power:'balanced',hull:1})};
+ if(F.sysO!=null)bat('B',F.sysO,'def',F.sys.defense,atkM(encEM(F.sysO)),2);
+ if(F.myDef)bat('A',P,'def',F.sys.defense,atkM(Ep),-2);
+ if(F.mn){bat('B',-1,'def',F.sys.defense,1,2);const k=Math.min(6,F.mn.ships||0),tl=1+.1*minorTL(F.mn)[5];if(k)site.B.push({shipId:217,gameType:'battery',count:k,role:'nat',own:-1,atk:5*tl*F.mn.ships/k,hp:9*F.mn.ships/k,atKm:[0,0,3],ringKm:4,crew:'regular',power:'balanced',hull:1})}
+ // starbases and outposts keep the approved station strengths (30/51/80/136, scaled by the owner's technology) and attack ratio
+ const stn=(sd,bs,z)=>{const E=encEM(bs.owner),gt=(bs.lvl>1?'starbase':'outpost')+(bs.mk2?'2':''),mx=Math.max(bs.def,bs.defMax||bs.def);site[sd].push({shipId:encRig(D,encFac(bs.owner),gt),gameType:gt,count:1,role:'base',own:bs.owner,atk:mx*((D.stationRules&&D.stationRules.attackRatio)||.4)*atkM(E),hp:mx,hull:clamp(bs.def/mx,.05,1),atKm:[0,0,z],crew:'regular',power:'balanced'})};
+ if(F.bs)stn('B',F.bs,2);if(F.myBs)stn('A',F.myBs,-2);
+ const owners=[...new Set(F.foe.map(f=>f.owner).concat(F.sysO!=null?[F.sysO]:[],F.bs?[F.bs.owner]:[],F.mn?[-1]:[]))];
+ const pw=o=>ships.B.concat(site.B).filter(s=>s.own===o).reduce((a,s)=>a+s.count*s.atk,0);
+ const main=owners.slice().sort((a,b)=>pw(b)-pw(a))[0];
+ const defB=!!site.B.length,defA=!!site.A.length,sk=sd=>sd.some(s=>s.role==='base')?(sd.find(s=>s.role==='base').gameType.startsWith('star')?'starbase':'outpost'):sd.length?'world':null;
+ const fpA=D.balance.factions.factions[encFac(P)]||{},fpB=D.balance.factions.factions[encFac(main)]||{},dif=(OPT().diff||'normal');
+ const A={side:'A',faction:encFac(P),aiDifficulty:'normal',ships:ships.A.concat(site.A),formation:defA?'screen':(fpA.preferredFormation||'wedge'),startKm:[0,0,defA?-12:-14],facing:[0,0,1],orders:[{atSec:0,order:defA?'hold_position':'charge',target:'nearest'}],site:sk(site.A)};
+ const B={side:'B',faction:encFac(main),aiDifficulty:/hard|imposs/.test(dif)?'hard':/easy|simple/.test(dif)?'easy':'normal',ships:ships.B.concat(site.B),formation:defB?'screen':(fpB.preferredFormation||'wedge'),startKm:[0,0,defB?12:14],facing:[0,0,-1],orders:[{atSec:0,order:defB?'hold_position':'charge',target:'nearest'}],site:sk(site.B)};
+ const hz=(hazAt(F.x,F.y)||{}).k,env=ENC_ENV[hz]||(F.sys?'star_system':'deep_space'),t=Ep.tech||{};
+ return {scn:{id:'strategic',title:'Battle at '+where(F.x,F.y,P),environment:env,researchLevels:{weap:t.weap||1,cons:t.cons||1,comp:t.comp||1,energy:t.energy||1,prop:t.prop||1,bio:t.bio||1},sides:[A,B],timeLimitSec:900},F,owners,main}}
+// Run a battle with no view: every turn the AI picks tactics for both sides (Auto, Watch without 3D, or a skipped battle).
+function encRunHeadless(scn,D,seed){return encReplay(scn,D,seed,[])}
+// Apply a finished tactical battle to the galaxy. Runs once per encounter: losses, damage, retreats, captures, stations, defences, then the shared aftermath.
+function encCommit(en,b,F){if(en.done)return false;en.done=1;
+ F=F||encForces(en);const P=F.P,x=F.x,y=F.y,sum=SFCE.summary(b),win=sum.winner,winSide=win==='A'||win==='B'?win:null;
+ const fl=F.mine.concat(F.foe),war=(a,c)=>a===c?false:a===-1?!!(F.mn&&F.mn.hostile[c]):c===-1?!!(F.mn&&F.mn.hostile[a]):atWar(a,c);
+ const ids=[...new Set([P].concat(F.foe.map(f=>f.owner),F.sysO!=null?[F.sysO]:[],F.bs?[F.bs.owner]:[],F.mn?[-1]:[]))];
+ const sides={};ids.forEach(o=>sides[o]={o,ships:[],fled:[],lost:0,fought:true});
+ const byF=new Map(fl.map(f=>[f.id,f])),capt={};
+ // a side that surrendered hands its remaining ships to the winner
+ const fate=s=>s.status==='active'&&b.sides[s.sideId].surrendered&&winSide&&winSide!==s.sideId?'captured':s.status;
+ const left=new Map();
+ b.ships.forEach(s=>{const sp=s.src||{},fs=fate(s);if(!sp.fid)return;const f=byF.get(sp.fid);if(!f)return;const sd=sides[f.owner],h={f,t:sp.t,mx:100,hp:100*SFCE.hullFrac(s)};
+  if(fs==='active'){sd.ships.push(h);left.set(f,(left.get(f)||0)+1)}else if(fs==='escaped')sd.fled.push(h);
+  else{sd.lost++;if(fs==='captured')capt[sp.t]=(capt[sp.t]||0)+1}});
+ // fleets whose surviving ships all escaped have broken off and fall back; escaped ships of a fleet still holding the sector stay with it
+ fl.forEach(f=>{const sd=sides[f.owner],esc=sd.fled.filter(h=>h.f===f);if(!esc.length)return;if(!left.get(f))f.fled=1;else{sd.ships.push(...esc);sd.fled=sd.fled.filter(h=>h.f!==f)}});
+ // defences, natives and stations keep what their tactical counterparts kept
+ const grp=(role,sd)=>b.ships.filter(s=>s.src&&s.src.role===role&&(!sd||s.sideId===sd));
+ const frac=a=>a.reduce((t,s)=>t+(fate(s)==='active'?SFCE.hullFrac(s):0),0)/a.length;
+ ['A','B'].forEach(sd=>{const d=grp('def',sd);if(d.length&&F.sys)F.sys.defense=Math.max(0,Math.round(F.sys.defense*frac(d)*10)/10)});
+ if(F.mn){const n=grp('nat'),k=n.length?Math.round((F.mn.ships||0)*n.filter(s=>fate(s)==='active').length/n.length):(F.mn.ships||0);sides[-1].lost+=(F.mn.ships||0)-k;F.mn.ships=k}
+ [[F.bs,'B'],[F.myBs,'A']].forEach(([bs,sd])=>{if(!bs)return;const st=grp('base',sd)[0];if(!st)return;const mx=Math.max(bs.def,bs.defMax||bs.def);bs.def=fate(st)==='active'?Math.max(.1,Math.round(mx*SFCE.hullFrac(st)*10)/10):0});
+ const capOwner=winSide==='A'?P:winSide==='B'?(()=>{const c={};F.foe.forEach(f=>c[f.owner]=(c[f.owner]||0)+count(f));const o=Object.keys(c).map(Number).sort((a,d)=>c[d]-c[a])[0];return o!=null?o:F.sysO!=null?F.sysO:F.bs?F.bs.owner:-1})():null;
+ battleEnd(x,y,fl,sides,ids,war,F.bs||F.myBs,F.sys,F.mn);
+ if(F.myBs&&F.myBs.def<=0)S.bases=S.bases.filter(b2=>b2!==F.myBs);
+ fl.forEach(f=>{f._bt=1});
+ // prizes: ships that struck their colours join the winner as a new, battered fleet (natives scuttle what they take)
+ const took=Object.values(capt).reduce((a,v)=>a+v,0);
+ if(took&&capOwner!=null&&capOwner>=0){const nf=mkFleet(capOwner,x,y,capt);nf.wear=.5;nf.xp=0;nf._bt=1;S.fleets.push(nf);
+  note(capOwner,`${took} surrendered ship${took>1?'s were':' was'} taken as prizes at ${where(x,y,capOwner)} and now form ${nf.name}.`,'battle',x,y);
+  ids.forEach(o=>{if(o>=0&&o!==capOwner)note(o,`${took} of our ships surrendered at ${where(x,y,o)} and were taken by the ${S.empires[capOwner].short}.`,'war',x,y)})}
+ en.res={winner:win==='A'?'you':win==='B'?'them':'draw',reason:sum.reason,turns:b.turn||0,t:sum.t,seed:en.seed,lostA:sum.sides.A.destroyed+sum.sides.A.captured,lostB:sum.sides.B.destroyed+sum.sides.B.captured,fled:sum.sides.A.escaped,took:took&&capOwner===P?took:0,lostTaken:took&&capOwner!==P?took:0,tacA:(b.sides.A.tacHist||[]).slice(),tacB:(b.sides.B.tacHist||[]).slice(),mode:en.c};
+ return true}
+const encSeed=en=>((S.rs||0)^Math.imul(S.turn+1,0x9E3779B1)^Math.imul(en.x*131+en.y+1,0x85EBCA77))>>>0;
+// Replay check: the same seed and the same player tactics give the same battle.
+function encReplay(scn,D,seed,tacA){const b=SFCE.create(scn,D,{seed,events:false,turnMode:true});let g=0,i=0;
+ while(!b.over&&g++<20000){if(b.turnEnds==null||b.t>=b.turnEnds-1e-9){['A','B'].forEach(id=>{const sd=b.sides[id];if(sd.fleeing){sd.tacHist.push('flee');if(id==='A')i++;return}const o=SFCE.offerTactics(b,id);
+   if(id==='A'){const w=typeof tacA==='function'?tacA(b,o,i++):tacA[i++];SFCE.setTactic(b,id,w&&w!=='flee'?w:o.length?SFCE.aiTactic(b,id,o):'hold_fire')}else SFCE.setTactic(b,id,o.length?SFCE.aiTactic(b,id,o):'hold_fire')});SFCE.resolveTurn(b)}if(!b.over)SFCE.step(b,.1)}
+ return b}
+// Fight the chosen battles one after another, saving after each so an interrupted turn never fights a battle twice.
+async function encGo(){const P=S.player,E=(S.encP||[]).filter(en=>(en.c==='cmd'||en.c==='watch')&&!en.done);
+ if(!E.length){finishTurn();return}
+ const en=E[0];if(en.seed==null)en.seed=encSeed(en);let D;try{D=await bvEnsure()}catch(e){D=null}
+ if(!D||!window.SFCE){en.c='auto';save();encGo();return}
+ const F=encForces(en);if(!F.mine.length||(!F.foe.length&&F.sysO==null&&!F.mn&&!F.bs)){en.done=1;en.res={winner:'none',reason:'no contact'};save();encGo();return}
+ const {scn}=encScenario(en,D);
+ const fin=b=>{if(encCommit(en,b,F)){derive();save()}encGo()};
+ if(!G.ok||UI.noBattleView){fin(encRunHeadless(scn,D,en.seed));return}
+ closeModal();bvOpen(scn,{player:'A',mode:en.c==='cmd'?'turns':'auto',seed:en.seed,onDone:fin})}
+
 function finishTurn(){resolveB();derive();render();save();showReport()}
 function resolveA(){W=S.W||12;H=S.H||16;HEXM=!!S.hex;S.empires.forEach(migTech);ensureEcon();giftTick();terraform();stations();repairs();S.fx=[];S.know=S.know||{};S.haz=S.haz||[];S.worm=S.worm||[];
  S.empires.forEach(e=>{if(e.alive&&e.ai){aiSplit(e);aiDiplo(e);aiSpy(e);aiTurn(e)}});
@@ -1666,7 +1764,7 @@ function resolveA(){W=S.W||12;H=S.H||16;HEXM=!!S.hex;S.empires.forEach(migTech);
  wormOrders();moveFleets();intercepts();anomalies();spires();studyHaz();wormTick();
 }
 function resolveB(){W=S.W||12;H=S.H||16;HEXM=!!S.hex;const skip=encApply();delete S.encP;
- [...new Set(S.fleets.map(f=>key(f.x,f.y)))].forEach(k=>{if(skip.has(k))return;const[x,y]=k.split(',').map(Number);combat(x,y)});S.fleets.forEach(f=>{delete f._fight});
+ [...new Set(S.fleets.map(f=>key(f.x,f.y)))].forEach(k=>{if(skip.has(k))return;const[x,y]=k.split(',').map(Number);combat(x,y)});S.fleets.forEach(f=>{delete f._fight;delete f._bt});
  S.fleets=S.fleets.filter(f=>count(f)>0);raids();training();
  beasts();refits();
  S.empires.forEach(e=>{if(!e.alive||e.ai)return;const u=upkeep(e),c=totals(e).cr;if(u>0&&u>c*.6&&S.turn-(e.upw||-99)>=5){e.upw=S.turn;note(e.id,`Fleet upkeep warning: ships cost ${u.toFixed(1)}¢ a turn against ${c.toFixed(1)}¢ of income. Park fleets at outposts or starbases, scrap old ships or raise income.`,'econ')}});
@@ -1682,7 +1780,7 @@ function resolveB(){W=S.W||12;H=S.H||16;HEXM=!!S.hex;const skip=encApply();delet
 }
 // ================= ONLINE (Firebase) =================
 const CFG=window.FIREBASE_CONFIG||null;let fb=null;
-const MP={on:false,cid:lsGet('sfa_cid')||(()=>{const c=Math.random().toString(36).slice(2,10);lsSet('sfa_cid',c);return c})(),name:lsGet('sfa_name')||'',code:null,meta:{},players:{},claims:{},orders:{},canon:null,turn:0,lastSeen:0,listeners:[],stateOn:false,resolving:false,ready:false};
+const MP={on:false,cid:lsGet('sfa_cid')||(()=>{const c=grand().toString(36).slice(2,10);lsSet('sfa_cid',c);return c})(),name:lsGet('sfa_name')||'',code:null,meta:{},players:{},claims:{},orders:{},canon:null,turn:0,lastSeen:0,listeners:[],stateOn:false,resolving:false,ready:false};
 const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
 // ---- Claude shared storage backend (used when there is no Firebase config) ----
 let CDB=null,CROOM=null;const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1825,7 +1923,7 @@ async function tryResolve(){if(MP.resolving)return;const st=JSON.parse(MP.canon)
   const[sv,ov]=await Promise.all([gref('state').get(),gref('orders').get()]);const cur=JSON.parse(sv.val());if(cur.turn!==st.turn)return;
   cur.player=S?S.player:0;for(const k in ced)cedeEmp(cur,+k);S=cur;const ords=ov.val()||{},acts=[];
   for(const k in ords){const o=ords[k];if(o&&o.turn===cur.turn&&ced[k]==null){const d=JSON.parse(o.json);applyOrders(+k,d);(d.actions||[]).forEach(a=>acts.push([+k,a]))}}
-  acts.sort(()=>Math.random()-.5).forEach(([k,a])=>applyAction(k,a));
+  acts.sort(()=>grand()-.5).forEach(([k,a])=>applyAction(k,a));
   resolveTurn();S.pending=[];
   await gref().update({state:JSON.stringify(S),orders:null,'meta/turn':S.turn,'meta/status':S.over?'over':'playing','meta/deadline':MP.meta.timer&&!S.over?Date.now()+MP.meta.timer*1000:null});
  }catch(e){console.error(e);toast('Turn processing hit a problem; it will retry')}finally{MP.resolving=false}}
@@ -2521,15 +2619,15 @@ function spawnMon(k,p,o={}){S.mon=S.mon||[];const B={bandit:[150+S.turn*1.4,20+S
  const m=Object.assign({id:'m'+S.turn+'_'+rnd(1e6),k,x:p.x,y:p.y,hp:B[0],mx:B[0],atk:B[1],arm:B[2],dmg:{},t0:S.turn},o);S.mon.push(m);return m}
 function stepTo(m,x,y){const p=pathTo(m.x,m.y,x,y);if(p&&p.length){m.x=p[0].x;m.y=p[0].y}}
 function hurtFleet(f,d){const E=S.empires[f.owner],L=[];for(const t in f.ships)for(let i=0;i<f.ships[t];i++){const rf=rsf(t,E),mx=SHIPS[t].hp*.7*hullM(E)*rf.h;L.push({t,mx,hp:mx*(1-(f.wear||0)),sh:SHIPS[t].hp*(SHIPS[t].atk>0?.45:.2)*shM(E)*rf.s})}
- L.sort(()=>Math.random()-.5);const m=(STA[f.stance]||STA.assault).t;let lost=0;
+ L.sort(()=>grand()-.5);const m=(STA[f.stance]||STA.assault).t;let lost=0;
  while(d>0&&L.length){const h=L[0];let x=d*m;const a1=Math.min(x,h.sh);h.sh-=a1;x-=a1;const a2=Math.min(x,h.hp);h.hp-=a2;x-=a2;d=x/m;if(h.hp<=.01){L.shift();lost++}else break}
  f.ships={};let a=0,b=0;L.forEach(h=>{f.ships[h.t]=(f.ships[h.t]||0)+1;a+=Math.max(0,h.hp);b+=h.mx});f.wear=b?clamp(1-a/b,0,.95):0;return lost}
 const fAtk=f=>{const E=S.empires[f.owner];let a=0;for(const t in f.ships)a+=f.ships[t]*atkOf(t,E)*rsf(t,E).a*(SHIPS[t].cloak&&!canFire(f)?0:1);return a*(1+(f.xp||0)/200)*(STA[f.stance]||STA.assault).a*atkM(E)};
 function monFight(m,fl){if(!fl.length)return;const loss={};let rounds=0;
  for(let r=0;r<3&&m.hp>0&&fl.some(f=>count(f)>0);r++){rounds++;
-  fl.forEach(f=>{if(!count(f))return;const d=fAtk(f)*(.8+Math.random()*.4)*(1-m.arm);if(d>0){m.hp-=d;m.dmg[f.owner]=(m.dmg[f.owner]||0)+d}});
+  fl.forEach(f=>{if(!count(f))return;const d=fAtk(f)*(.8+grand()*.4)*(1-m.arm);if(d>0){m.hp-=d;m.dmg[f.owner]=(m.dmg[f.owner]||0)+d}});
   if(m.hp<=0||!m.atk)break;const tot=fl.reduce((a,f)=>a+count(f),0);if(!tot)break;
-  const D=m.atk*(.8+Math.random()*.4);fl.forEach(f=>{const n=count(f);if(n)loss[f.owner]=(loss[f.owner]||0)+hurtFleet(f,D*n/tot)})}
+  const D=m.atk*(.8+grand()*.4);fl.forEach(f=>{const n=count(f);if(n)loss[f.owner]=(loss[f.owner]||0)+hurtFleet(f,D*n/tot)})}
  fl.forEach(f=>{if(count(f)>0){f.foughtT=S.turn;f.xp=Math.min(100,(f.xp||0)+10)}});
  if(m.k==='cube'&&m.hp>0)m.arm=Math.min(.6,m.arm+.04);
  [...new Set(fl.map(f=>f.owner))].forEach(o=>note(o,`Our ships engaged ${MONK[m.k].n.replace(/^The /,'the ')} at ${where(m.x,m.y,o)}: we lost ${loss[o]||0} ship${loss[o]===1?'':'s'}. ${m.hp>0?`It is ${m.hp<m.mx*.35?'badly damaged':m.hp<m.mx*.7?'damaged':'barely scratched'}.${m.k==='cube'?' It is adapting to our weapons.':''}`:'It has been destroyed!'}`,'battle',m.x,m.y));
@@ -2561,7 +2659,7 @@ function songTick(m){const here=S.fleets.filter(f=>f.x===m.x&&f.y===m.y&&!f.dest
  else if(S.turn%4===0){const n=nbrs(m.x,m.y)[rnd(nbrs(m.x,m.y).length)],x=m.x+n[0],y=m.y+n[1];if(x>=0&&y>=0&&x<W&&y<H&&!sysAt(x,y)&&!hazAt(x,y)){m.x=x;m.y=y}}
  m.hp=Math.min(m.mx,m.hp+m.mx*.03)}
 // ---- the Shardmaw ----
-function shardTick(m){const fl=S.fleets.filter(f=>f.x===m.x&&f.y===m.y&&count(f)>0&&!(f.order==='avoid'&&Math.random()<.5+(f.xp||0)/250));if(fl.length){monFight(m,fl);if(m.hp<=0)return monDie(m)}
+function shardTick(m){const fl=S.fleets.filter(f=>f.x===m.x&&f.y===m.y&&count(f)>0&&!(f.order==='avoid'&&grand()<.5+(f.xp||0)/250));if(fl.length){monFight(m,fl);if(m.hp<=0)return monDie(m)}
  if(m.rest>0){m.rest--;return}
  let t=m.tgt!=null?S.systems[m.tgt]:null;if(!t||t.owner<0||t.pop<3){const ws=S.systems.filter(s=>s.owner>=0&&s.pop>=3).sort((a,b)=>cheb(a.x,a.y,m.x,m.y)-cheb(b.x,b.y,m.x,m.y)).slice(0,3);t=ws.length?ws[rnd(ws.length)]:null;m.tgt=t?t.id:null}
  if(!t)return;if(m.x!==t.x||m.y!==t.y){stepTo(m,t.x,t.y);if(m.x===t.x&&m.y===t.y)note(t.owner,`The Shardmaw has arrived over ${t.name}! Its light is already burning the skies.`,'war',t.x,t.y);return}
@@ -2571,8 +2669,8 @@ function shardTick(m){const fl=S.fleets.filter(f=>f.x===m.x&&f.y===m.y&&count(f)
 // ---- the Vorr Collective ----
 function vorrStart(){const p=farCell();if(!p)return;const n=spawnMon('nexus',p);S.vorr={t:S.turn,nx:n.id,next:S.turn+3};
  humansAll().forEach(h=>note(h.id,`A rift has torn open at ${where(p.x,p.y,h.id)}. Something vast is coming through: the Vorr Collective. They do not negotiate. They assimilate. The great powers may need to set aside their quarrels.`,'war',p.x,p.y));
- S.empires.forEach(a=>S.empires.forEach(b=>{if(a.id<b.id&&a.alive&&b.alive){const d=D(a.id,b.id);d.rel=Math.min(100,d.rel+20);if(d.state==='war'&&a.ai&&b.ai&&Math.random()<.5)makePeace(a.id,b.id)}}))}
-function cubeTick(m){const fl=S.fleets.filter(f=>f.x===m.x&&f.y===m.y&&count(f)>0&&!(f.order==='avoid'&&Math.random()<.4+(f.xp||0)/250));if(fl.length){monFight(m,fl);if(m.hp<=0)return monDie(m)}
+ S.empires.forEach(a=>S.empires.forEach(b=>{if(a.id<b.id&&a.alive&&b.alive){const d=D(a.id,b.id);d.rel=Math.min(100,d.rel+20);if(d.state==='war'&&a.ai&&b.ai&&grand()<.5)makePeace(a.id,b.id)}}))}
+function cubeTick(m){const fl=S.fleets.filter(f=>f.x===m.x&&f.y===m.y&&count(f)>0&&!(f.order==='avoid'&&grand()<.4+(f.xp||0)/250));if(fl.length){monFight(m,fl);if(m.hp<=0)return monDie(m)}
  m.hp=Math.min(m.mx,m.hp+m.mx*.05);let t=m.tgt!=null?S.systems[m.tgt]:null;
  if(!t||t.owner<0){t=nearest(S.systems.filter(s=>s.owner>=0),m.x,m.y);m.tgt=t?t.id:null}if(!t)return;
  if(m.x!==t.x||m.y!==t.y){stepTo(m,t.x,t.y);return}
@@ -2586,12 +2684,12 @@ function nexusTick(m){const fl=S.fleets.filter(f=>f.x===m.x&&f.y===m.y&&count(f)
  const cubes=S.mon.filter(c=>c.k==='cube'&&c.hp>0).length,cap=Math.min(6,2+Math.floor((S.turn-S.vorr.t)/40));
  if(S.turn>=S.vorr.next&&cubes<cap){S.vorr.next=S.turn+8;spawnMon('cube',{x:m.x,y:m.y});humansAll().forEach(h=>{if((S.exp[h.id]||{})[key(m.x,m.y)])note(h.id,'A new Vorr cube has emerged from the rift.','war',m.x,m.y)})}}
 // ---- AI monster hunting ----
-function aiHunt(){S.empires.forEach(e=>{if(!e.ai||!e.alive||Math.random()>.3)return;const ws=worlds(e.id);
+function aiHunt(){S.empires.forEach(e=>{if(!e.ai||!e.alive||grand()>.3)return;const ws=worlds(e.id);
  const tg=(S.mon||[]).filter(m=>m.hp>0&&(m.k==='cube'||m.k==='shard'||m.k==='nexus'&&S.turn-S.vorr.t>25||m.k==='bandit'||m.k==='song'&&m.bond!==e.id&&!linked(e.id)&&(e.trait==='atk'||e.trait==='cr')&&S.turn>120)&&ws.some(s=>cheb(s.x,s.y,m.x,m.y)<=(m.k==='nexus'?12:6)));if(!tg.length)return;
  const m=tg[rnd(tg.length)],fl=S.fleets.filter(f=>f.owner===e.id&&!f.dest&&armed(f)&&!f.ships.colony&&!f.ships.troop);if(!fl.length)return;
- const pw=fl.reduce((a,f)=>a+fAtk(f)*3*(1-m.arm),0),est=m.hp*(.6+Math.random()*.8);if(pw<est*.7)return;
+ const pw=fl.reduce((a,f)=>a+fAtk(f)*3*(1-m.arm),0),est=m.hp*(.6+grand()*.8);if(pw<est*.7)return;
  fl.forEach(f=>{f.dest={x:m.x,y:m.y};f.route=[];if(m.k==='song')f.hunt=1})});
- S.empires.forEach(e=>{if(!e.ai||!e.alive)return;(S.mon||[]).forEach(m=>{if(m.k==='song'&&m.hp>0&&m.bond==null&&linked(e.id)&&Math.random()<.015&&worlds(e.id).some(s=>cheb(s.x,s.y,m.x,m.y)<=8)){m.bond=e.id;humansAll().forEach(h=>{if(known(h.id,e.id))note(h.id,`Rumour says the Hollowsong has bonded with the ${e.short}.`,'dip')})}})})}
+ S.empires.forEach(e=>{if(!e.ai||!e.alive)return;(S.mon||[]).forEach(m=>{if(m.k==='song'&&m.hp>0&&m.bond==null&&linked(e.id)&&grand()<.015&&worlds(e.id).some(s=>cheb(s.x,s.y,m.x,m.y)<=8)){m.bond=e.id;humansAll().forEach(h=>{if(known(h.id,e.id))note(h.id,`Rumour says the Hollowsong has bonded with the ${e.short}.`,'dip')})}})})}
 // ---- minor race quests ----
 function qText(q){const T=S.systems[q.s],tg=q.tgt!=null?S.empires[q.tgt]:null;return(q.k==='bandit'?`Destroy the ${q.gang} raiders near ${where(q.x,q.y,q.o)}`:q.k==='escort'?`Escort the ${q.mn} convoy from ${T.name} to ${S.systems[q.to].name}`:q.k==='strike'?`Destroy 3 ${tg?tg.short:''} ships (${Math.min(3,((S.empires[q.o].kills||{})[q.tgt]||0)-q.base)}/3)`:`Find the lost survey ship near ${where(q.x,q.y,q.o)}`)+` · ${Math.max(0,q.until-S.turn)} turns left`}
 function questEnd(q,ok,why=''){q.done=1;const e=S.empires[q.o],s=S.systems[q.s],m=s&&s.minor;e.qlast=S.turn;
@@ -2601,11 +2699,11 @@ function questEnd(q,ok,why=''){q.done=1;const e=S.empires[q.o],s=S.systems[q.s],
  else{m.rel[q.o]=Math.max(0,(m.rel[q.o]||0)-10);note(q.o,`We failed the ${m.name}. ${why} They are disappointed in us.`,'dip',s.x,s.y,{minor:s.id})}}
 function questTick(){S.quests=S.quests||[];if(OPT().beasts===false)return;
  S.quests.forEach(q=>{if(q.done)return;const e=S.empires[q.o],s=S.systems[q.s];if(!e.alive||!s.minor||s.owner>=0){q.done=1;return}
-  if(q.ai){if(S.turn>=q.t0+8)questEnd(q,Math.random()<.55,'');return}
+  if(q.ai){if(S.turn>=q.t0+8)questEnd(q,grand()<.55,'');return}
   if(q.k==='strike'&&((e.kills||{})[q.tgt]||0)-q.base>=3)return questEnd(q,true);
   if(q.k==='search'&&S.fleets.some(f=>f.owner===q.o&&f.x===q.x&&f.y===q.y))return questEnd(q,true);
   if(S.turn>q.until)questEnd(q,false,'We ran out of time.')});
- S.empires.forEach(e=>{if(!e.alive||S.turn<20||S.quests.some(q=>q.o===e.id&&!q.done)||S.turn-(e.qlast||0)<18||Math.random()>.03)return;
+ S.empires.forEach(e=>{if(!e.alive||S.turn<20||S.quests.some(q=>q.o===e.id&&!q.done)||S.turn-(e.qlast||0)<18||grand()>.03)return;
   const ms=S.systems.filter(s=>s.minor&&s.owner<0&&s.minor.kind!=='primitive'&&s.minor.tr&&s.minor.tr[e.id]);if(!ms.length)return;
   const s=ms[rnd(ms.length)],m=s.minor,L=m.cat!=null?minorLore(m.cat):null,q={id:'q'+S.turn+'_'+e.id,o:e.id,s:s.id,mn:m.name,t0:S.turn,until:S.turn+25};
   const ks=['bandit','escort','search'],hat=L&&S.empires.find(o=>o.trait===L.opp&&o.alive&&o.id!==e.id);if(hat)ks.push('strike');q.k=ks[rnd(ks.length)];
@@ -2621,18 +2719,18 @@ function questTick(){S.quests=S.quests||[];if(OPT().beasts===false)return;
 function convoyTick(m){const q=(S.quests||[]).find(q=>q.id===m.q);if(!q||q.done){m.hp=0;return}
  const esc=S.fleets.some(f=>f.owner===m.o&&f.x===m.x&&f.y===m.y&&armed(f));
  if(S.turn<m.start)return;
- if(!esc&&Math.random()<.18){const p=Math.random()<.5;if(p){m.hp=0;return questEnd(q,false,`Pirates ambushed the convoy near ${where(m.x,m.y,m.o)} while it was unprotected.`)}note(m.o,`Pirates shot at the unescorted ${q.mn} convoy. It escaped this time.`,'war',m.x,m.y)}
- if(esc&&Math.random()<.12){const f=S.fleets.find(f=>f.owner===m.o&&f.x===m.x&&f.y===m.y&&armed(f));hurtFleet(f,25);note(m.o,`Pirates attacked the convoy, but ${f.name} drove them off.`,'battle',m.x,m.y)}
+ if(!esc&&grand()<.18){const p=grand()<.5;if(p){m.hp=0;return questEnd(q,false,`Pirates ambushed the convoy near ${where(m.x,m.y,m.o)} while it was unprotected.`)}note(m.o,`Pirates shot at the unescorted ${q.mn} convoy. It escaped this time.`,'war',m.x,m.y)}
+ if(esc&&grand()<.12){const f=S.fleets.find(f=>f.owner===m.o&&f.x===m.x&&f.y===m.y&&armed(f));hurtFleet(f,25);note(m.o,`Pirates attacked the convoy, but ${f.name} drove them off.`,'battle',m.x,m.y)}
  const n=m.path.shift();if(n){m.x=n.x;m.y=n.y}
  if(!m.path.length){m.hp=0;return questEnd(q,true)}
  S.fleets.forEach(f=>{if(f.escort===m.id&&f.owner===m.o){f.dest={x:m.x,y:m.y};f.route=[]}})}
-function banditTick(m){const fl=S.fleets.filter(f=>f.x===m.x&&f.y===m.y&&count(f)>0&&!(f.order==='avoid'&&Math.random()<.6));if(fl.length){monFight(m,fl);if(m.hp<=0)return monDie(m)}
+function banditTick(m){const fl=S.fleets.filter(f=>f.x===m.x&&f.y===m.y&&count(f)>0&&!(f.order==='avoid'&&grand()<.6));if(fl.length){monFight(m,fl);if(m.hp<=0)return monDie(m)}
  const q=(S.quests||[]).find(q=>q.id===m.q);if(q&&q.done){m.hp=0;return}
- if(Math.random()<.35){const n=nbrs(m.x,m.y)[rnd(nbrs(m.x,m.y).length)],x=m.x+n[0],y=m.y+n[1];if(x>=0&&y>=0&&x<W&&y<H&&!sysAt(x,y)&&cheb(x,y,m.home.x,m.home.y)<=2){m.x=x;m.y=y;if(q){q.x=x;q.y=y}}}}
+ if(grand()<.35){const n=nbrs(m.x,m.y)[rnd(nbrs(m.x,m.y).length)],x=m.x+n[0],y=m.y+n[1];if(x>=0&&y>=0&&x<W&&y<H&&!sysAt(x,y)&&cheb(x,y,m.home.x,m.home.y)<=2){m.x=x;m.y=y;if(q){q.x=x;q.y=y}}}}
 // ---- per-turn driver ----
 function beasts(){S.mon=S.mon||[];const O=OPT();
  if(O.beasts!==false){
-  if(!S.shardDone&&S.turn>=(S.shardT||(S.shardT=Math.random()<.65?70+rnd(60):1e9))){S.shardDone=1;const p=farCell();if(p){spawnMon('shard',p);humansAll().forEach(h=>note(h.id,`Long-range sensors report a vast crystalline entity at ${where(p.x,p.y,h.id)}: the Shardmaw. Worlds in its path will be stripped of life.`,'war',p.x,p.y))}}}
+  if(!S.shardDone&&S.turn>=(S.shardT||(S.shardT=grand()<.65?70+rnd(60):1e9))){S.shardDone=1;const p=farCell();if(p){spawnMon('shard',p);humansAll().forEach(h=>note(h.id,`Long-range sensors report a vast crystalline entity at ${where(p.x,p.y,h.id)}: the Shardmaw. Worlds in its path will be stripped of life.`,'war',p.x,p.y))}}}
  if(O.crisis!==false&&!S.vorr){if(S.vorrT==null)S.vorrT=Math.max(S.turn+60,170+rnd(80));if(S.turn>=S.vorrT)vorrStart()}
  aiHunt();
  S.mon.forEach(m=>{if(m.hp<=0)return;({bandit:banditTick,convoy:convoyTick,shard:shardTick,song:songTick,cube:cubeTick,nexus:nexusTick}[m.k])(m)});
@@ -2797,7 +2895,7 @@ async function bvOpen(scn,opt={}){
  const ctl=new OrbitControls(cam,$('bvTouch'));ctl.enableDamping=true;ctl.minDistance=2;ctl.maxDistance=160;
  cam.position.set(0,16,-30);ctl.target.set(0,0,0);
  const mode=opt.mode||'free',b=SFCE.create(scn,D,{seed:opt.seed||((Math.random()*1e9)|0),events:true,turnMode:mode!=='free'});
- Object.assign(BV,{on:true,b,scene,cam,comp,ctl,root,time:0,acc:0,speed:1,paused:false,sel:null,camMode:'cinematic',fx:[],objs:new Map(),pobj:new Map(),obs:[],evI:0,ended:false,player:opt.player||'A',spread:20,minFps:99,scn,mode,offer:null,snap:null,turnLog:[]});
+ Object.assign(BV,{onDone:opt.onDone||null,strat:!!opt.onDone,on:true,b,scene,cam,comp,ctl,root,time:0,acc:0,speed:1,paused:false,sel:null,camMode:'cinematic',fx:[],objs:new Map(),pobj:new Map(),obs:[],evI:0,ended:false,player:opt.player||'A',spread:20,minFps:99,scn,mode,offer:null,snap:null,turnLog:[]});
  const wsd=Object.values(b.sides).find(sd=>(scn.sides.find(x=>x.side===sd.id)||{}).site==='world');
  if(wsd){const z=(scn.sides.find(x=>x.side===wsd.id).startKm[2]>0?1:-1)*24,pl=new T.Mesh(new T.SphereGeometry(7,48,32),new T.MeshStandardMaterial({color:0x3f6f9a,roughness:.85,emissive:0x0a1a2a}));pl.position.set(-6,-4,z);scene.add(pl);const at=new T.Sprite(new T.SpriteMaterial({map:bvTex('exhaust_core'),color:0x6fb4ff,transparent:true,opacity:.35,blending:T.AdditiveBlending,depthWrite:false}));at.scale.setScalar(19);at.position.copy(pl.position);scene.add(at)}
  const grav=b.env.gravity;if(grav){const c=grav.centreKm||[0,0,0],hole=new T.Mesh(new T.SphereGeometry(grav.eventHorizonKm||1,32,16),new T.MeshBasicMaterial({color:0x000000}));hole.position.set(c[0],c[1],c[2]);scene.add(hole);
@@ -2811,6 +2909,8 @@ async function bvOpen(scn,opt={}){
  const mr=$('modalRoot');if(mr){BV.mrDisp=mr.style.display;mr.style.display='none'}
  if(mode!=='free')bvNewTurn();
  bvBar();bvHud()}
+// Strategic battles: leaving early resolves the rest of the battle without the view, then hands the result back to the galaxy exactly once.
+function bvStratDone(){const b=BV.b,cb=BV.onDone;if(!b||!cb)return;BV.onDone=null;if(!b.over)bvSkipAll();bvClose(true);cb(b)}
 function bvClose(quiet){
  if(!BV.on&&!BV.root)return;
  BV.on=false;if(BV.onResize)removeEventListener('resize',BV.onResize);
@@ -2859,7 +2959,7 @@ function bvBar(){
  if(BV.mode&&BV.mode!=='free'){$('bvBar').innerHTML=bvTurnBar();return}
  const sel=BV.sel&&BV.sel.sideId===BV.player?BV.sel:null,scope=sel?'Selected ship':'Whole fleet';
  $('bvBar').innerHTML=`<div class="bvScope">${scope}${sel?' · <button data-bv="scope">Whole fleet</button>':''}</div><div class="bvRow">${BV_ORD.map(([k,n])=>`<button data-bv="ord" data-v="${k}">${bvIco('orders',k)}${n}</button>`).join('')}</div><div class="bvRow">${BV_PWR.map(([k,n])=>`<button data-bv="pwr" data-v="${k}">${bvIco('power',k)}${n}</button>`).join('')}</div>`}
-function bvClick(e){const t=e.target.closest('[data-bv]');if(!t)return;const k=t.dataset.bv,v=t.dataset.v,b=BV.b;
+function bvClick(e){const t=e.target.closest('[data-bv]');if(!t)return;const k=t.dataset.bv,v=t.dataset.v,b=BV.b;if(!b)return;
  const mine=b.sides[BV.player].ships.filter(s=>s.alive&&s.status==='active'),tgt=BV.sel&&BV.sel.sideId===BV.player?[BV.sel]:mine;
  if(k==='tac'){bvChoose(v);return}
  if(k==='tacai'){if(BV.turnWait){bvChoose(SFCE.aiTactic(b,BV.player,BV.offer))}return}
@@ -2873,6 +2973,7 @@ function bvClick(e){const t=e.target.closest('[data-bv]');if(!t)return;const k=t
  else if(k==='spd'){BV.speed=+v;BV.paused=false}
  else if(k==='pause')BV.paused=!BV.paused;
  else if(k==='cam')BV.camMode=v;
+ else if(k==='sret'||(k==='exit'&&BV.strat)){bvStratDone();return}
  else if(k==='exit'){bvClose()}
  else if(k==='again'){const sc=BV.scn,md=BV.mode;bvClose(true);bvOpen(sc,{player:BV.player,mode:md})}
  bvHud()}
@@ -2888,7 +2989,7 @@ function bvHud(){
 function bvResult(){
  const b=BV.b;if(!b)return;const r=SFCE.summary(b),me=BV.player,won=r.winner===me;
  const line=id=>{const x=r.sides[id];return `<tr><td>${esc(MAJN[b.sides[id].faction]||b.sides[id].faction)}</td><td>${x.survived}</td><td>${x.destroyed}</td><td>${x.escaped}</td><td>${x.captured}</td><td>${x.shots?Math.round(100*x.hits/x.shots):0}%</td></tr>`};
- $('bvEnd').innerHTML=`<div class="bvCard"><h3>${r.winner==='draw'?'Stalemate':won?'Victory':'Defeat'}</h3><p class="muted">${esc(r.reason)} after ${Math.floor(r.t/60)}m ${Math.round(r.t%60)}s${b.turn?` · ${b.turn} turn${b.turn>1?'s':''}`:''}</p><table class="bvT"><tr><th></th><th>Left</th><th>Lost</th><th>Fled</th><th>Taken</th><th>Hit rate</th></tr>${line('A')}${line('B')}</table>${Math.abs((r.sides.A.luck||0)-(r.sides.B.luck||0))>.04?`<p class="muted small">Fortune favoured ${esc(MAJN[b.sides[(r.sides.A.luck>r.sides.B.luck)?'A':'B'].faction]||'')} in this battle.</p>`:''}<p class="muted small">Lowest frame rate this battle: ${BV.minFps<99?Math.round(BV.minFps):'–'} fps</p><button class="btn" data-bv="again">Fight again</button> <button class="btn ghost" data-bv="exit">Back to menu</button></div>`;
+ $('bvEnd').innerHTML=`<div class="bvCard"><h3>${r.winner==='draw'?'Stalemate':won?'Victory':'Defeat'}</h3><p class="muted">${esc(r.reason)} after ${Math.floor(r.t/60)}m ${Math.round(r.t%60)}s${b.turn?` · ${b.turn} turn${b.turn>1?'s':''}`:''}</p><table class="bvT"><tr><th></th><th>Left</th><th>Lost</th><th>Fled</th><th>Taken</th><th>Hit rate</th></tr>${line('A')}${line('B')}</table>${Math.abs((r.sides.A.luck||0)-(r.sides.B.luck||0))>.04?`<p class="muted small">Fortune favoured ${esc(MAJN[b.sides[(r.sides.A.luck>r.sides.B.luck)?'A':'B'].faction]||'')} in this battle.</p>`:''}<p class="muted small">Lowest frame rate this battle: ${BV.minFps<99?Math.round(BV.minFps):'–'} fps</p>${BV.strat?`<button class="btn pri" data-bv="sret">Return to the galaxy</button>`:`<button class="btn" data-bv="again">Fight again</button> <button class="btn ghost" data-bv="exit">Back to menu</button>`}</div>`;
  $('bvEnd').style.display='flex'}
 
 // ---- battle menu: the 40 test scenarios plus a quick skirmish ----
@@ -3035,10 +3136,11 @@ function wkPanel(s,e,o){const w=wk(s),n=Math.floor(s.pop),en=enOut(s),dm=enNeed(
  ${row('food','food','Farmers',fo.toFixed(1)+' food',fo<s.pop&&s.starve)}${row('ind','ind','Workers',o.ind.toFixed(1)+' industry')}${row('res','research','Scientists',o.rp.toFixed(1)+' research')}${row('en','bolt','Engineers',en.toFixed(0)+' / '+dm+' power',en<dm)}${row('int','intel','Agents',wint(s).toFixed(1)+' intel')}${idleW(s)?`<p class="small" style="color:var(--war)">${idleW(s)} worker${idleW(s)>1?'s':''} idle: build more structures to create posts.</p>`:''}${s.bat?`<p class="muted small">${s.bat} orbital batter${s.bat>1?'ies':'y'} use 1 power each${(s.batOn??s.bat)<s.bat?` · <b style="color:var(--war)">${s.bat-(s.batOn??s.bat)} offline</b>`:''}</p>`:''}
  <div class="row tight"><p class="muted small">Every 10 population is one workforce slot. Each structure gives one post; a system holds as many structures as its population cap (${nbAll(s)}/${sCap(s)} built).</p>${BAS.map(k=>`<span class="chip">${nb(s,k)}× ${tierName(k,lv(s,k))}</span>`).join('')}</div></div>`}
 function prodList(e,ws){return'<div class="plist">'+ws.map((s,i)=>{const q=s.queue.find(x=>!x.paused),eta=queueEta(s,e),o=out(s,e);
- return`<button class="card prow" style="--i:${i}" data-a="prod" data-s="${s.id}"><img class="pl sm" src="${planetImg(s,96)}" alt=""><span class="pt"><b>${s.name}</b><span class="muted">${svg('ind',12)} ${o.ind.toFixed(1)} industry a turn</span>${q?`<span>${SHIPS[q.t]?shipIcon(q.t,13)+' ':''}${itemName(q.t)} · <b>${eta[s.queue.indexOf(q)]}</b> turn${eta[s.queue.indexOf(q)]>1?'s':''}</span><i class="pb"><i style="width:${q.p/itemCost(q.t,e,s)*100}%"></i></i>`:'<span class="warn">Idle: tap to build</span>'}${s.queue.length>1?`<span class="muted">Next: ${s.queue.filter(x=>x!==q).slice(0,3).map(x=>itemName(x.t)+(x.paused?' (paused)':'')).join(', ')}${s.queue.length>4?'…':''}</span>`:''}</span><em>›</em></button>`}).join('')+'</div>'}
+ return`<button class="card prow" style="--i:${i}" data-a="prod" data-s="${s.id}"><img class="pl sm" src="${planetImg(s,96)}" alt=""><span class="pt"><b>${s.name}</b><span class="muted">${svg('ind',12)} ${o.ind.toFixed(1)} industry a turn</span>${q?`<span>${SHIPS[q.t]?shipIcon(q.t,13)+' ':''}${itemName(q.t)} · <b>${eta[s.queue.indexOf(q)]}</b> turn${eta[s.queue.indexOf(q)]>1?'s':''}</span><i class="pb"><i style="width:${q.p/itemCost(q.t,e,s)*100}%"></i></i>`:'<span class="warn">Idle: tap to build</span>'}${s.queue.length>1?`<span class="muted">Next: ${(()=>{const G=[];s.queue.filter(x=>x!==q).forEach(x=>{const g=G[G.length-1],nm=itemName(x.t)+(x.paused?' (paused)':'');if(g&&g.nm===nm)g.n++;else G.push({nm,n:1})});return G.slice(0,3).map(g=>(g.n>1?g.n+'× ':'')+g.nm).join(', ')+(G.length>3?'…':'')})()}</span>`:''}</span><em>›</em></button>`}).join('')+'</div>'}
 function prodModal(id,asBody){const s=S.systems[id],P=S.player,e=S.empires[P];if(!s||s.owner!==P){if(!asBody)closeModal();return''}if(!asBody)UI.prodS=id;const o=out(s,e),eta=queueEta(s,e),first=s.queue.findIndex(x=>!x.paused),ws=worlds(P),wi=ws.indexOf(s);
- const rows=s.queue.length?s.queue.map((q,i)=>{const c=itemCost(q.t,e,s),rc=Math.ceil((c-q.p)*rushMul(e)),act=i===first;return`<div class="qi${q.paused?' paused':''}${act?' act':''}"><div class="qh"><b>${SHIPS[q.t]?shipIcon(q.t,15)+' ':''}${itemName(q.t)}</b><span>${q.paused?'Paused':q.wait&&!q.vs?'Waiting for a voidstone slot':act?`${eta[i]} turn${eta[i]>1?'s':''} · building`:`in ${eta[i]} turns`}</span></div><i class="pb"><i style="width:${q.p/c*100}%"></i></i>
-  <div class="qa"><button class="ib" data-a="qup" data-s="${id}" data-i="${i}" ${i===0?'disabled':''} aria-label="Move up">▲</button><button class="ib" data-a="qdn" data-s="${id}" data-i="${i}" ${i===s.queue.length-1?'disabled':''} aria-label="Move down">▼</button><button class="btn sm" data-a="qpause" data-s="${id}" data-i="${i}">${q.paused?'Resume':'Pause'}</button>${act&&q.p<c-.01?`<button class="btn sm" data-a="rush" data-s="${id}" ${e.credits<rc?'disabled':''}>Rush ${rc}¢</button>`:''}<button class="btn sm ${q.p>0?'warb':''}" data-a="qscrap" data-s="${id}" data-i="${i}">${q.p>0?`Scrap (+${Math.floor(q.p*.6)})`:'Remove'}</button></div></div>`}).join(''):'<p class="muted">Queue empty. Pick something below.</p>';
+ const grp=[];s.queue.forEach((q,i)=>{const g=grp[grp.length-1];if(g&&g.t===q.t&&!!g.q.paused===!!q.paused&&!(q.p>0))g.n++;else grp.push({t:q.t,q,i,n:1})});   // identical items queued back to back show as one line with a count
+ const rows=s.queue.length?grp.map(({q,i,n})=>{const L=i+n-1,c=itemCost(q.t,e,s),rc=Math.ceil((c-q.p)*rushMul(e)),act=i===first,more=s.queue.length<8&&canBuildAt(e,s,q.t);return`<div class="qi${q.paused?' paused':''}${act?' act':''}"><div class="qh"><b>${SHIPS[q.t]?shipIcon(q.t,15)+' ':''}${n>1?`<span class="qn">${n}×</span> `:''}${itemName(q.t)}</b><span>${q.paused?'Paused':q.wait&&!q.vs?'Waiting for a voidstone slot':act?`${eta[i]} turn${eta[i]>1?'s':''} · building${n>1?` · all ${n} in ${eta[L]}`:''}`:n>1?`in ${eta[i]}–${eta[L]} turns`:`in ${eta[i]} turns`}</span></div><i class="pb"><i style="width:${q.p/c*100}%"></i></i>
+  <div class="qa"><button class="ib" data-a="qgup" data-s="${id}" data-i="${i}" data-n="${n}" ${i===0?'disabled':''} aria-label="Move up">▲</button><button class="ib" data-a="qgdn" data-s="${id}" data-i="${i}" data-n="${n}" ${L===s.queue.length-1?'disabled':''} aria-label="Move down">▼</button><button class="btn sm" data-a="qgpause" data-s="${id}" data-i="${i}" data-n="${n}">${q.paused?'Resume':'Pause'}</button>${act&&q.p<c-.01?`<button class="btn sm" data-a="rush" data-s="${id}" ${e.credits<rc?'disabled':''}>Rush ${rc}¢</button>`:''}${n>1||more?`<button class="ib" data-a="qadd" data-s="${id}" data-i="${L}" ${more?'':'disabled'} aria-label="Queue one more">+1</button>`:''}${n>1?`<button class="ib" data-a="qscrap" data-s="${id}" data-i="${L}" aria-label="Remove one">−1</button>`:`<button class="btn sm ${q.p>0?'warb':''}" data-a="qscrap" data-s="${id}" data-i="${i}">${q.p>0?`Scrap (+${Math.floor(q.p*.6)})`:'Remove'}</button>`}</div></div>`}).join(''):'<p class="muted">Queue empty. Pick something below.</p>';
  const opts=[...Object.keys(SHIPS),...Object.keys(BUILD)].filter(t=>avail(e,t)&&!(BUILD[t]&&BUILD[t].nob)&&(t!=='veil'||e.cloakTech)&&!((s.bld||{})[t])&&(!BUILD[t]||BUILD[t].mcat==null||(s.minor&&s.minor.cat===BUILD[t].mcat))&&(t!=='mine'||s.dep)&&!obsolete(e,t));
  const tile2=t=>{const d=SHIPS[t]||BUILD[t],tk=canBuild(e,t),ok=canBuildAt(e,s,t),cost=itemCost(t,e,s);return`<button class="bt${BUILD[t]&&BUILD[t].mono?' mono':''}${BUILD[t]&&BUILD[t].mcat!=null?' race':''}" data-a="build" data-s="${id}" data-t="${t}" ${!ok||s.queue.length>=8?'disabled':''}><b>${SHIPS[t]?shipIcon(t,15)+' ':''}${d.lvl?tierName(t,lv(s,t)||bestT(e,t)):d.upg?`${d.name} to Type ${upT(e,s,d.upg)}`:d.name}${d.lvl?` (${nb(s,t)+s.queue.filter(q=>q.t===t).length+1})`:''}</b><span class="cost">${cost}${YD[t]?` · ${svg('vs',11)}slot`:''}</span><small>${t==='veil'&&veilWhy(e)?veilWhy(e):!tk?(d.req?`Needs ${reqTxt(d)}`:'Not available here'):ok?d.desc+` · ~${Math.ceil(cost/Math.max(.1,o.ind))} turns`:YD[t]&&!(s.bld&&s.bld[YD[t]])?`Needs ${YD[t]==='yard'?'a Shipyard':'an Advanced Shipyard'} on this world`:t==='ayard'&&!(s.bld&&s.bld.yard)?'Needs a Shipyard first':BUILD[t]&&BUILD[t].mono?'Already built or under way elsewhere':d.lvl?`System full: ${nbAll(s)}/${sCap(s)} structures`:d.upg?(s.queue.some(q=>q.t===t)?'Already queued':nb(s,d.upg)?`Needs ${TT[d.upg].f==='soc'?'every tech field at':TECH[TT[d.upg].f]} ${lv(s,d.upg)+1}`:'Nothing to upgrade'):'Already queued'}</small></button>`};
  const body=`
@@ -3252,7 +3354,7 @@ function shipsHtml(){const tr=UI.shr||'spy',L=regList(),n=L.length,i=((UI.shi||0
  <div class="rgt" style="--c:${x.col}"><div class="rgv" id="regv"><canvas></canvas><div class="rgm">Loading model…</div><button class="rga l" data-a="shn" data-v="-1" aria-label="Previous ship">‹</button><button class="rga r" data-a="shn" data-v="1" aria-label="Next ship">›</button></div>
  <div class="rgn"><b id="rgnm">${esc(x.name)}</b><small id="rgsb">${esc(x.sub)}</small><em id="rgct">${i+1} / ${n}</em></div></div>
  <div class="rgs" id="rgst">${regStats(x)}</div>
- <button class="btn wide" data-a="menu" data-m="main">Return to main menu</button>`}
+ <button class="btn wide" data-a="menu" data-m="dev">← Back to Development</button>`}
 const RV={};
 function regClose(){RV.on=false;RV.draw=null;if(RV.ctl)RV.ctl.dispose();Object.assign(RV,{R:null,ctl:null,g:null,host:null})}
 // The registry viewer borrows the game's own renderer (phones allow only a few 3D contexts): each frame it draws the ship
@@ -3462,18 +3564,19 @@ function rulesHtml(){const sw=(kk,n,d,on,a='optt')=>`<button class="swr" data-a=
  <h4 class="rh">Victory conditions</h4><div class="swl">${RULES.slice(3).map(([kk,n,d])=>sw(kk,n,d,UI[kk]!==false)).join('')}${sw('vscore','Score victory','Highest score wins when the turn limit is reached',!!UI.vscore,'vsw')}${UI.vscore?seg('Turn limit','tlim',[['200','200'],['300','300'],['400','400']],String(UI.tlim||300),'tlim'):''}</div>
  <div class="wnav"><button class="btn ghost" data-a="rdef">Reset to defaults</button><button class="btn pri" data-a="menu" data-m="solo">Done</button></div></div>`}
 function startModal(){if(UI.diff===undefined)Object.assign(UI,{diff:'normal',civ:'early',minors:'normal'});if(!S||!UI.demo)makeDemo();ambient();const sv=load(),h=(location.hash||'').replace('#','').toUpperCase();UI.menu=UI.menu||'main';
- const back='<button class="btn ghost" data-a="menu" data-m="main">← Back</button>';
+ const back='<button class="btn ghost" data-a="menu" data-m="main">← Back</button>',devBack='<button class="btn ghost" data-a="menu" data-m="dev">← Back to Development</button>';
  let body;
  if(UI.menu==='solo')body=soloWizard(back);
  else if(UI.menu==='online')body=ONL()?`<h3>Play online</h3><input type="text" id="nm" maxlength="16" placeholder="Commander name" value="${esc(MP.name)}" autocomplete="nickname"><button class="btn pri wide" data-a="host">Host a new game</button><div class="orl"><span>or join with a code</span></div><div class="row nw"><input type="text" id="cd" maxlength="4" placeholder="CODE" value="${/^[A-Z]{4}$/.test(h)?h:''}" class="codein"><button class="btn" data-a="join">Join</button></div>${CFG?'':'<h3>Open games</h3><div id="ogl" class="ogl"><p class="muted small">Looking for games…</p></div><p class="muted small">Every player needs a Claude account and access to this game page. Share it with them from the Share button, as an editor.</p>'}${back}`
   :`<h3>Play online</h3><p class="muted">Connecting to the game server…</p><p class="muted small">If this doesn't change, online play isn't available in this view. Open the game in the Claude app while signed in, or host it with a Firebase config.</p>${back}`;
- else if(UI.menu==='codex')body=codexHtml()+back;
+ else if(UI.menu==='dev')body=`<h3>Development</h3><p class="muted small">Reference material and features still being built.</p><button class="btn wide" data-a="menu" data-m="codex">Minor race codex <small>Backstories, alignments and greetings</small></button><button class="btn wide" data-a="menu" data-m="ships">Starship registry <small>Every class, its stats and requirements</small></button><button class="btn wide" data-a="menu" data-m="battle">Tactical combat <small>Beta · fight a 3D fleet battle</small></button>${back}`;
+ else if(UI.menu==='codex')body=codexHtml()+devBack;
  else if(UI.menu==='ships')body=shipsHtml();
- else if(UI.menu==='battle')body=battleMenu(back);
+ else if(UI.menu==='battle')body=battleMenu(devBack);
  else if(UI.menu==='rules')body=rulesHtml();
  else if(UI.menu==='book'||UI.menu==='how')body=bookHtml();
  else if(UI.menu==='how_old')body=`<h3>How to play</h3><p class="muted"><b>Galaxy</b>: drag to pan, pinch to zoom, twist two fingers to turn the map a quarter-turn either way, tap a star. The crosshair button re-centres and straightens the view. Command fleets from the panel. <b>Worlds</b>: assign workers, power buildings and manage build queues. <b>Research</b>: split funding across five fields. <b>Intel</b>: spy budget and operations. <b>Diplomacy</b>: war, peace, treaties and gifts. Each race has its own victory (see the trophy). Meeting a new race opens a first-contact channel. Every minor race has a special building you can construct once they belong to you; some boost that world, others your whole empire. Worlds must grow enough food or they starve; surplus feeds hungry worlds and can be exported through trade agreements. Low morale cuts output and can cause riots or rebellions; fleets gain experience in battle. Each major race has unique buildings and a great monument. Minor races may be pre-spaceflight (make first contact with them first), planet-bound or spacefaring. Rare events such as comet strikes and solar flares can change everything. Battles and invasions only happen between empires at war. Planets stay unidentified until one of your ships visits their sector, and you only meet other races when your ships meet theirs or reach their worlds. To move, pick ships, tap Set course, tap a sector (tap again elsewhere to change it); the route is coloured by turn (green 1, yellow 2, amber 3, red 4+) and you can add waypoints. Routes avoid nebulae, neutron stars and black holes where they can; study them from a neighbouring sector for research. Rare wormholes lead elsewhere in the galaxy. Split and merge ships into fleets as you like; a fleet moves at the speed and range of its slowest ship. Shadow Raiders can cloak but must decloak to fire, and cannot fire on the turn they decloak. Computers research (level 3+) gives a chance to detect cloaked fleets near your ships and worlds. Colony ships settle empty worlds when ordered to colonise; troop transports invade. Win by holding 75% of habitable worlds or eliminating every rival. Online, everyone plays the same turn at once and it runs when all are ready. In Diplomacy, the <b>Covert channel</b> lets you send private messages to other human commanders to arrange secret alliances, joint strikes or betrayals. The game does not enforce these deals, and rivals with strong intelligence (especially the Poonellers) sometimes intercept them.</p><h3>Structures</h3><p>Each worker needs a post. Basic structures (farms, factories, labs, power and intel centres, named in your own people's style) add 4 posts per level and a small bonus. Warships need a <b>Shipyard</b>; capital ships need an <b>Advanced Shipyard</b>. Construction ships build <b>Outposts</b> and <b>Starbases</b> that extend your supply range, see far, defend their sector and resupply fleets.</p><h3>Battles</h3><p>Each armed fleet has a battle stance (Assault, Charge, Evade or Retreat) and a target priority. Shields absorb hits first and recharge after each battle; hull damage stays until repaired at a Shipyard world or a Starbase. Troops can only land once a world's orbital defences are knocked down.</p><h3>Fleet orders</h3><p>Every fleet can carry a standing order: <b>Avoid</b> (try to slip past hostile ships), <b>Intercept</b> (pounce on hostile ships that come close), <b>Raid</b> (plunder rival trade lanes, which needs Computers 3) or <b>Train</b> (drills that raise experience while holding). Plot a course and press <b>Patrol</b> to fly it back and forth; patrols work with Avoid or Intercept.</p><h3>PC controls</h3><div class="keys"><kbd>1–6</kbd><span>Galaxy, Worlds, Research, Intel, Diplomacy, Fleets</span><kbd>Enter</kbd><span>End turn</span><kbd>Esc</kbd><span>Close a window, cancel a move or deselect</span><kbd>WASD / arrows</kbd><span>Pan the map</span><kbd>+ / − / wheel</kbd><span>Zoom</span><kbd>H</kbd><span>Centre on your capital</span><kbd>Right-click</kbd><span>Cancel a move or deselect</span><kbd>Hover</kbd><span>System details, and travel time while moving a fleet</span></div>${back}`;
- else body=`${MP.on&&MP.canon&&MP.meta.status==='playing'?`<button class="btn pri wide" data-a="mpback">Return to game <small>Online · ${esc(MP.code)} · turn ${MP.turn}</small></button>`:''}${sv&&!sv.over?`<button class="btn ${MP.on&&MP.canon?'':'pri '}wide" data-a="continue">Continue campaign <small>Turn ${sv.turn} · ${EMP[sv.player].name}</small></button>`:''}<button class="btn wide${sv&&!sv.over?'':' pri'}" data-a="newcamp">New campaign <small>Solo against the computer</small></button><button class="btn wide" data-a="menu" data-m="online">Multiplayer <small>Host or join friends online</small></button><button class="btn wide" data-a="saves">Saved games <small>Load a saved campaign or a save file</small></button><button class="btn wide" data-a="book">Rule book <small>The Commander’s Handbook: how to play</small></button><button class="btn wide ghost" data-a="menu" data-m="codex">Minor race codex <small>Backstories, alignments and greetings</small></button><button class="btn wide ghost" data-a="menu" data-m="ships">Starship registry <small>Every class, its stats and requirements</small></button><button class="btn wide ghost" data-a="menu" data-m="battle">Tactical combat <small>Beta · fight a 3D fleet battle</small></button><button class="btn wide ghost" data-a="lay">Interface: ${LAYS[UI.layout]}${UI.layout==='auto'?` (${isPC()?'PC':'Phone'})`:''} <small>Tap to switch between PC and phone layouts</small></button>`;
+ else body=`${MP.on&&MP.canon&&MP.meta.status==='playing'?`<button class="btn pri wide" data-a="mpback">Return to game <small>Online · ${esc(MP.code)} · turn ${MP.turn}</small></button>`:''}${sv&&!sv.over?`<button class="btn ${MP.on&&MP.canon?'':'pri '}wide" data-a="continue">Continue campaign <small>Turn ${sv.turn} · ${EMP[sv.player].name}</small></button>`:''}<button class="btn wide${sv&&!sv.over?'':' pri'}" data-a="newcamp">New campaign <small>Solo against the computer</small></button><button class="btn wide" data-a="menu" data-m="online">Multiplayer <small>Host or join friends online</small></button><button class="btn wide" data-a="saves">Saved games <small>Load a saved campaign or a save file</small></button><button class="btn wide" data-a="book">Rule book <small>The Commander’s Handbook: how to play</small></button><button class="btn wide ghost" data-a="menu" data-m="dev">Development <small>Minor race codex · Starship registry · Tactical combat</small></button><button class="lnk mlay" data-a="lay">Interface: ${LAYS[UI.layout]}${UI.layout==='auto'?` (${isPC()?'PC':'Phone'})`:''} · tap to switch</button>`;
  modal(UI.menu==='solo'||UI.menu==='book'||UI.menu==='how'||UI.menu==='ships'?`<div class="menu cfgm">${body}</div>`:`<div class="logo"><span>Starfall</span><em>Accord</em></div><p class="tag">Five empires. One galaxy. Every turn counts.</p><div class="menu">${body}</div>`,'titleM','title');
  if(UI.menu==='ships')setTimeout(regMount,30);else if(RV.on)regClose();
  if(UI.menu==='online'&&/^[A-Z]{4}$/.test(h))setTimeout(()=>$('nm')&&$('nm').focus(),50);
@@ -3597,8 +3700,8 @@ document.addEventListener('click',ev=>{
  if(b.dataset.f&&!fl){render(true);return}if(b.dataset.s!=null&&!sys){render(true);return}
  switch(a){
   case'end':if(S.over)return;UI.hud=false;if(MP.on){whoosh();submit();return}UI.move=null;UI.pick={};if(S.encP){encModal();return}resolveA();{const en=UI.askEnc&&!humansAll().some(h=>h.id!==S.player)?encList(S.player):[];if(en.length){S.encP=en;save();render();encModal();return}}finishTurn();return;
-  case'encC':S.encP[+b.dataset.i].c=b.dataset.o;encModal();return;
-  case'encGo':closeModal();finishTurn();return;
+  case'encC':{const en=S.encP[+b.dataset.i];if(!en.done)en.c=b.dataset.o;encModal();return}
+  case'encGo':closeModal();encGo();return;
   case'unready':gref('orders/'+P).remove();closeModal();return;
   case'force':gref('meta/force').set(MP.turn);return;
   case'more':return moreModal();
@@ -3624,6 +3727,9 @@ document.addEventListener('click',ev=>{
   case'wtab':UI.wtab=b.dataset.t;render(true);return;
   case'qup':case'qdn':{const i=+b.dataset.i,j=a==='qup'?i-1:i+1;if(j<0||j>=sys.queue.length)return;[sys.queue[i],sys.queue[j]]=[sys.queue[j],sys.queue[i]];break}
   case'qpause':{const q=sys.queue[+b.dataset.i];if(q){q.paused=!q.paused;if(q.paused)q.vs=0}break}
+  case'qgpause':{const i=+b.dataset.i,n=+b.dataset.n||1,f=sys.queue[i];if(!f)return;const v=!f.paused;for(let k=i;k<i+n&&k<sys.queue.length;k++){sys.queue[k].paused=v;if(v)sys.queue[k].vs=0}break}
+  case'qgup':case'qgdn':{const i=+b.dataset.i,n=+b.dataset.n||1,blk=sys.queue.slice(i,i+n);if(a==='qgup'){if(i<1)return;const x=sys.queue[i-1];sys.queue.splice(i-1,n+1,...blk,x)}else{if(i+n>=sys.queue.length)return;const x=sys.queue[i+n];sys.queue.splice(i,n+1,x,...blk)}break}
+  case'qadd':{const L=+b.dataset.i,q=sys.queue[L];if(!q||sys.queue.length>=8||!canBuildAt(e,sys,q.t))return;sys.queue.splice(L+1,0,{t:q.t,p:0});toast(`Another ${itemName(q.t)} queued`);break}
   case'qscrap':{const i=+b.dataset.i,q=sys.queue[i];if(!q)return;sys.queue.splice(i,1);const back=q.p*.6;if(back>0){const nx=sys.queue.find(x=>!x.paused);if(nx){nx.p=Math.min(itemCost(nx.t,e,sys)-.001,nx.p+back);toast(`Scrapped: ${Math.floor(back)} industry moved to ${itemName(nx.t)}`)}else{e.credits+=back*.5;toast(`Scrapped: recovered ${Math.floor(back*.5)} credits`)}}break}
   case'unq':sys.queue.splice(+b.dataset.i,1);break;
   case'rush':{const q=sys.queue.find(x=>!x.paused)||sys.queue[0],c=Math.ceil((itemCost(q.t,e,sys)-q.p)*rushMul(e));if(e.credits>=c){e.credits-=c;q.p=itemCost(q.t,e,sys)-.001;toast('Completes next turn')}break}
